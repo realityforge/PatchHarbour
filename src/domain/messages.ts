@@ -1,0 +1,78 @@
+import type {
+  DiscoveryCompleteness,
+  DiscoveredFile,
+  DesiredViewedState,
+} from "./operation";
+
+export interface PageSnapshot {
+  readonly type: "page-snapshot";
+  readonly routeKey: string;
+  readonly revision: number;
+  readonly completeness: DiscoveryCompleteness;
+  readonly files: readonly DiscoveredFile[];
+  readonly totalCount: number | null;
+  readonly discovering: boolean;
+  readonly filter: {
+    readonly desired: boolean;
+    readonly observed: boolean | null;
+    readonly status: "ready" | "unsupported" | "failed";
+  };
+}
+
+export interface PreviewRequest {
+  readonly type: "preview-request";
+  readonly operationId: string;
+  readonly routeKey: string;
+  readonly revision: number;
+  readonly desiredState: DesiredViewedState;
+  readonly expression?: string;
+  readonly generatedOnly?: boolean;
+}
+
+export interface ExecuteRequest {
+  readonly type: "execute-request";
+  readonly operationId: string;
+  readonly routeKey: string;
+  readonly revision: number;
+}
+
+export interface CancelRequest {
+  readonly type: "cancel-request";
+  readonly operationId: string;
+}
+
+export type PanelRequest = PreviewRequest | ExecuteRequest | CancelRequest;
+
+export interface OperationPreview {
+  readonly type: "operation-preview";
+  readonly operationId: string;
+  readonly changeCount: number;
+  readonly skippedCount: number;
+  readonly requiresConfirmation: boolean;
+  readonly error?: string;
+}
+export interface OperationProgress {
+  readonly type: "operation-progress";
+  readonly operationId: string;
+  readonly completed: number;
+  readonly total: number;
+  readonly path?: string;
+  readonly done: boolean;
+  readonly cancelled?: boolean;
+  readonly failures?: readonly string[];
+}
+export interface FilterRequest {
+  readonly type: "filter-request";
+  readonly desired: boolean;
+}
+export type ContentRequest =
+  PanelRequest | FilterRequest | { readonly type: "snapshot-request" };
+export type ContentResponse =
+  | PageSnapshot
+  | OperationPreview
+  | OperationProgress
+  | {
+      readonly type: "filter-result";
+      readonly ok: boolean;
+      readonly error?: string;
+    };

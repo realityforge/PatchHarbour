@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+  discoverFiles,
+  readHideViewed,
+  setFileViewed,
+  setHideViewed,
+} from "./adapter";
+
+function page(): Document {
+  return new DOMParser().parseFromString(
+    `<span id="files_tab_counter">2</span><div data-path="src/a.ts"><label><input type="checkbox">Viewed</label></div><div data-path="dist/a.js"><span data-testid="generated-file">Generated file</span><label><input type="checkbox" checked>Viewed</label></div>`,
+    "text/html",
+  );
+}
+describe("GitHub adapter", () => {
+  it("discovers viewed and generated files", () =>
+    expect(discoverFiles(page())).toMatchObject({
+      completeness: "complete",
+      files: [
+        { path: "src/a.ts", viewed: false },
+        { path: "dist/a.js", viewed: true, generated: true },
+      ],
+    }));
+  it("sets desired state through a real click", async () => {
+    const doc = page();
+    await setFileViewed(doc, "src/a.ts", "viewed");
+    expect(discoverFiles(doc).files[0]?.viewed).toBe(true);
+  });
+  it("reports partial counts", () => {
+    const doc = page();
+    doc.querySelector("[data-path]")?.remove();
+    expect(discoverFiles(doc).completeness).toBe("partial");
+  });
+  it("supports GitHub's progressive button UI without generated false positives", async () => {
+    const doc = new DOMParser().parseFromString(
+      `<div data-testid="progressive-diffs-list"><div role="region" id="diff-1" aria-labelledby="file-1"><h3 id="file-1"><a href="#diff-1">\u200esrc/generated-name.ts\u200e</a></h3><p>const generated = true</p><button aria-label="Not Viewed">Viewed</button></div></div>`,
+      "text/html",
+    );
+    expect(discoverFiles(doc).files).toEqual([
+      { path: "src/generated-name.ts", viewed: false, generated: false },
+    ]);
+    const button = doc.querySelector("button");
+    if (!button) throw new Error("button fixture missing");
+    button.addEventListener("click", () =>
+      button.setAttribute("aria-label", "Viewed"),
+    );
+    await setFileViewed(doc, "src/generated-name.ts", "viewed");
+    expect(discoverFiles(doc).files[0]?.viewed).toBe(true);
+  });
+  it("recognizes GitHub's generated-file rendering notice", () => {
+    const doc = new DOMParser().parseFromString(
+      `<div data-testid="progressive-diffs-list"><div role="region" id="diff-generated" aria-labelledby="generated-heading"><h3 id="generated-heading"><a href="#diff-generated">database/schema.sql</a></h3><p>Some generated files are not rendered by default. Learn more about customizing how changed files appear on GitHub.</p><button aria-label="Not Viewed">Viewed</button></div></div>`,
+      "text/html",
+    );
+    expect(discoverFiles(doc).files).toEqual([
+      { path: "database/schema.sql", viewed: false, generated: true },
+    ]);
+  });
+  it("drives GitHub's Viewed files menu item as a hide preference", async () => {
+    const doc = new DOMParser().parseFromString(
+      `<button aria-label="Filter options"></button><div role="menuitemcheckbox" aria-checked="true">Viewed files</div>`,
+      "text/html",
+    );
+    const item = doc.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+    if (!item) throw new Error("menu fixture missing");
+    item.addEventListener("click", () =>
+      item.setAttribute(
+        "aria-checked",
+        item.getAttribute("aria-checked") === "true" ? "false" : "true",
+      ),
+    );
+    await expect(setHideViewed(doc, true)).resolves.toBe(true);
+    expect(item.getAttribute("aria-checked")).toBe("false");
+  });
+  it("reads GitHub's stable show-viewed-files URL state without an open menu", async () => {
+    history.replaceState({}, "", "/pull/1/changes?show-viewed-files=false");
+    await expect(readHideViewed(document)).resolves.toBe(true);
+    await expect(setHideViewed(document, true)).resolves.toBe(true);
+  });
+});
