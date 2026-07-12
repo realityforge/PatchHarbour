@@ -13,6 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plans-empty:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Check plans directory
+        run: test ! -d plans || test -z "$(find plans -type f -print -quit)"
+
   quality:
     runs-on: ubuntu-latest
     steps:
@@ -58,3 +68,16 @@ jobs:
           unzip -q chrome.zip
       - name: Smoke test minimum Chrome
         run: xvfb-run chrome-linux64/chrome --no-sandbox --user-data-dir=/tmp/patchharbour-chrome116 --disable-extensions-except=$PWD/dist --load-extension=$PWD/dist --dump-dom about:blank
+
+  ci-success:
+    name: CI success
+    runs-on: ubuntu-latest
+    needs:
+      - plans-empty
+      - quality
+      - extension-e2e
+      - chrome-116-smoke
+
+    steps:
+      - name: Confirm CI succeeded
+        run: echo "All CI checks passed"
