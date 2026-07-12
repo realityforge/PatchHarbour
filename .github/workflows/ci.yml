@@ -72,7 +72,9 @@ jobs:
           curl --fail --silent --show-error --location --output chrome.zip https://storage.googleapis.com/chrome-for-testing-public/116.0.5845.96/linux64/chrome-linux64.zip
           unzip -q chrome.zip
       - name: Smoke test minimum Chrome
-        run: xvfb-run chrome-linux64/chrome --no-sandbox --user-data-dir=/tmp/patchharbour-chrome116 --disable-extensions-except=$PWD/dist --load-extension=$PWD/dist --dump-dom about:blank
+        run: xvfb-run npm run test:chrome-extension
+        env:
+          CHROME_EXECUTABLE_PATH: ${{ github.workspace }}/chrome-linux64/chrome
 
   ci-success:
     name: CI success
