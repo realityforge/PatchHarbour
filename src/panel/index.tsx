@@ -1,0 +1,445 @@
+import { render } from "preact";
+import { useEffect, useMemo, useState } from "preact/hooks";
+
+import type {
+  ContentRequest,
+  ContentResponse,
+  OperationPreview,
+  PageSnapshot,
+} from "../domain/messages";
+import { compilePathPattern } from "../domain/pattern";
+import {
+  validateSavedPattern,
+  type SavedPattern,
+} from "../domain/saved-pattern";
+import { loadPatterns, PATTERNS_KEY, savePatterns } from "../platform/storage";
+
+import "./styles.css";
+
+async function send(request: ContentRequest): Promise<ContentResponse> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id === undefined)
+    throw new Error("Open a GitHub Files Changed tab.");
+  return chrome.tabs.sendMessage(tab.id, request) as Promise<ContentResponse>;
+}
+const operationId = () => crypto.randomUUID();
+
+function App() {
+  const [snapshot, setSnapshot] = useState<PageSnapshot | null>(null);
+  const [expression, setExpression] = useState("**/*");
+  const [patterns, setPatterns] = useState<readonly SavedPattern[]>([]);
+  const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [, setMessage] = useState("Connecting to GitHub…");
+  const [progress, setProgress] = useState<{
+    id: string;
+    completed: number;
+    total: number;
+  } | null>(null);
+  const validation = useMemo(
+    () => compilePathPattern(expression),
+    [expression],
+  );
+
+  const refresh = async (silent = false) => {
+    try {
+      const response = await send({ type: "snapshot-request" });
+      if (response.type === "page-snapshot") {
+        setSnapshot(response);
+        if (!silent) setMessage(`${response.files.length} files discovered`);
+      }
+    } catch {
+      setSnapshot(null);
+      if (!silent)
+        setMessage("Open a GitHub pull request’s Files Changed page.");
+    }
+  };
+  useEffect(() => {
+    void refresh();
+    const reconnectTimer = window.setInterval(() => {
+      void refresh(true);
+    }, 1_500);
+    void loadPatterns()
+      .then((value) => setPatterns(value.patterns))
+      .catch((error: unknown) =>
+        setMessage(error instanceof Error ? error.message : String(error)),
+      );
+    const listener = (
+      changes: Record<string, chrome.storage.StorageChange>,
+    ) => {
+      if (changes[PATTERNS_KEY])
+        void loadPatterns()
+          .then((value) => setPatterns(value.patterns))
+          .catch((error: unknown) =>
+            setMessage(error instanceof Error ? error.message : String(error)),
+          );
+    };
+    chrome.storage.onChanged.addListener(listener);
+    const runtime = (value: ContentResponse) => {
+      if (value.type === "operation-progress" && !value.done)
+        setProgress({
+          id: value.operationId,
+          completed: value.completed,
+          total: value.total,
+        });
+    };
+    chrome.runtime.onMessage.addListener(runtime);
+    return () => {
+      chrome.storage.onChanged.removeListener(listener);
+      chrome.runtime.onMessage.removeListener(runtime);
+      clearInterval(reconnectTimer);
+    };
+  }, []);
+
+  async function run(
+    desiredState: "viewed" | "unviewed",
+    generatedOnly = false,
+    selected = expression,
+    source = `match:${desiredState}`,
+  ) {
+    setBusy(source);
+    try {
+      await runOperation(desiredState, generatedOnly, selected);
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function runOperation(
+    desiredState: "viewed" | "unviewed",
+    generatedOnly: boolean,
+    selected: string,
+  ) {
+    if (!snapshot) return;
+    const id = operationId();
+    const preview = (await send({
+      type: "preview-request",
+      operationId: id,
+      routeKey: snapshot.routeKey,
+      revision: snapshot.revision,
+      desiredState,
+      ...(generatedOnly ? { generatedOnly: true } : { expression: selected }),
+    })) as OperationPreview;
+    if (preview.type !== "operation-preview" || preview.error) {
+      setMessage(preview.error ?? "Unable to preview operation.");
+      return;
+    }
+    if (preview.changeCount === 0) {
+      setMessage(
+        preview.skippedCount === 0
+          ? "No discovered files matched."
+          : `Nothing to change (${String(preview.skippedCount)} already correct).`,
+      );
+      return;
+    }
+    if (
+      preview.requiresConfirmation &&
+      !confirm(`Change ${preview.changeCount} discovered files?`)
+    )
+      return;
+    setProgress({ id, completed: 0, total: preview.changeCount });
+    const result = await send({
+      type: "execute-request",
+      operationId: id,
+      routeKey: snapshot.routeKey,
+      revision: snapshot.revision,
+    });
+    if (result.type === "operation-progress")
+      setMessage(
+        result.cancelled
+          ? `Cancelled after ${result.completed} files.`
+          : `Changed ${String(result.completed - (result.failures?.length ?? 0))} files${result.failures?.length ? `; ${String(result.failures.length)} failed` : ""}.`,
+      );
+    setProgress(null);
+    await refresh();
+  }
+  async function save() {
+    const candidate = {
+      id: editingId ?? crypto.randomUUID(),
+      name,
+      expression,
+    };
+    const valid = validateSavedPattern(candidate, patterns);
+    if (!valid.ok) {
+      setMessage(valid.error);
+      return;
+    }
+    try {
+      const confirmed = await loadPatterns();
+      await savePatterns({
+        version: 1,
+        patterns: editingId
+          ? confirmed.patterns.map((pattern) =>
+              pattern.id === editingId ? valid.pattern : pattern,
+            )
+          : [...confirmed.patterns, valid.pattern],
+      });
+      setName("");
+      setEditingId(null);
+      setMessage(editingId ? "Pattern updated." : "Pattern saved.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+  async function remove(id: string) {
+    try {
+      const current = await loadPatterns();
+      await savePatterns({
+        version: 1,
+        patterns: current.patterns.filter((pattern) => pattern.id !== id),
+      });
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+  async function filter(desired: boolean) {
+    setBusy(`filter:${String(desired)}`);
+    try {
+      try {
+        const response = await send({ type: "filter-request", desired });
+        if (response.type === "filter-result" && !response.ok)
+          throw new Error(response.error ?? "Filter unavailable.");
+      } catch {
+        // Navigation can close the message channel; reconnect below is authoritative.
+      }
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        try {
+          const response = await send({ type: "snapshot-request" });
+          if (
+            response.type === "page-snapshot" &&
+            response.filter.observed === desired
+          ) {
+            setSnapshot(response);
+            setMessage(`Hide viewed files ${desired ? "on" : "off"}.`);
+            return;
+          }
+        } catch {
+          // Content script is reconnecting after GitHub navigation.
+        }
+      }
+      setMessage("GitHub did not finish applying the filter.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const domUnavailable = !snapshot || snapshot.completeness === "unsupported";
+  const discoveredCount = snapshot?.files.length ?? 0;
+  const totalCount = snapshot?.totalCount;
+  const discoveryRatio = totalCount
+    ? Math.min(1, discoveredCount / totalCount)
+    : 0;
+  return (
+    <main>
+      <header>
+        <img src="/icons/icon-48.png" alt="" />
+        <div>
+          <h1>PatchHarbour</h1>
+          <p>Bring changed files safely into port.</p>
+        </div>
+      </header>
+      <div class="status-row" role="status">
+        {snapshot && (
+          <div class="discovery-status">
+            <span>
+              {discoveredCount}/{totalCount ?? "?"} files discovered
+            </span>
+            <span
+              class={`discovery-pie ${discoveryRatio >= 1 ? "complete" : ""}`}
+              aria-label={`${String(Math.round(discoveryRatio * 100))}% discovered`}
+              style={{
+                "--discovery-angle": `${String(discoveryRatio * 360)}deg`,
+              }}
+            />
+          </div>
+        )}
+      </div>
+      <section>
+        <div class="section-title">
+          <h2>Viewed filter</h2>
+          <span>Global preference</span>
+        </div>
+        <div class="segmented">
+          <button
+            class={snapshot?.filter.desired ? "active" : ""}
+            disabled={domUnavailable || busy !== null}
+            onClick={() => void filter(true)}
+          >
+            {busy === "filter:true" ? "Applying…" : "Hide viewed"}
+          </button>
+          <button
+            class={!snapshot?.filter.desired ? "active" : ""}
+            disabled={domUnavailable || busy !== null}
+            onClick={() => void filter(false)}
+          >
+            {busy === "filter:false" ? "Applying…" : "Show viewed"}
+          </button>
+        </div>
+        {snapshot?.filter.status === "failed" && (
+          <p class="error">GitHub did not apply the saved filter preference.</p>
+        )}
+        {snapshot?.filter.status === "unsupported" && snapshot && (
+          <p class="muted">
+            GitHub’s filter menu was not available during startup. Choose a
+            setting to retry.
+          </p>
+        )}
+      </section>
+      <section>
+        <div class="section-title">
+          <h2>Generated files</h2>
+          <span>
+            {snapshot?.files.filter((file) => file.generated).length ?? 0}{" "}
+            discovered
+          </span>
+        </div>
+        <p class="muted">
+          Apply to generated files currently identified by GitHub.
+        </p>
+        <div class="actions">
+          <button
+            class="primary"
+            disabled={domUnavailable || busy !== null}
+            onClick={() =>
+              void run("viewed", true, expression, "generated:viewed")
+            }
+          >
+            {busy === "generated:viewed" ? "Marking…" : "Mark viewed"}
+          </button>
+          <button
+            disabled={domUnavailable || busy !== null}
+            onClick={() =>
+              void run("unviewed", true, expression, "generated:unviewed")
+            }
+          >
+            {busy === "generated:unviewed" ? "Marking…" : "Mark unviewed"}
+          </button>
+        </div>
+      </section>
+      <section>
+        <div class="section-title">
+          <h2>Match files</h2>
+        </div>
+        <label>
+          Glob or /regex/
+          <input
+            value={expression}
+            onInput={(event) => setExpression(event.currentTarget.value)}
+            aria-invalid={!validation.ok}
+          />
+        </label>
+        {!validation.ok && <p class="error">{validation.error}</p>}
+        <div class="actions">
+          <button
+            class="primary"
+            disabled={domUnavailable || !validation.ok || busy !== null}
+            onClick={() => void run("viewed")}
+          >
+            {busy === "match:viewed" ? "Marking…" : "Mark viewed"}
+          </button>
+          <button
+            disabled={domUnavailable || !validation.ok || busy !== null}
+            onClick={() => void run("unviewed")}
+          >
+            {busy === "match:unviewed" ? "Marking…" : "Mark unviewed"}
+          </button>
+        </div>
+      </section>
+      <section>
+        <div class="section-title">
+          <h2>Saved patterns</h2>
+          <span>{patterns.length}</span>
+        </div>
+        {patterns.length === 0 && (
+          <p class="empty">Save a pattern for repeat reviews.</p>
+        )}
+        {patterns.map((pattern) => (
+          <div class="saved" key={pattern.id}>
+            <button
+              class="saved-name"
+              onClick={() => {
+                setExpression(pattern.expression);
+                setName(pattern.name);
+                setEditingId(pattern.id);
+              }}
+            >
+              <strong>{pattern.name}</strong>
+              <code>{pattern.expression}</code>
+            </button>
+            <button
+              title="Mark viewed"
+              disabled={domUnavailable || busy !== null}
+              onClick={() =>
+                void run(
+                  "viewed",
+                  false,
+                  pattern.expression,
+                  `saved:${pattern.id}:viewed`,
+                )
+              }
+            >
+              {busy === `saved:${pattern.id}:viewed` ? "…" : "✓"}
+            </button>
+            <button
+              title="Mark unviewed"
+              disabled={domUnavailable || busy !== null}
+              onClick={() =>
+                void run(
+                  "unviewed",
+                  false,
+                  pattern.expression,
+                  `saved:${pattern.id}:unviewed`,
+                )
+              }
+            >
+              {busy === `saved:${pattern.id}:unviewed` ? "…" : "○"}
+            </button>
+            <button
+              class="danger"
+              title="Remove"
+              onClick={() => void remove(pattern.id)}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <div class="save-row">
+          <input
+            placeholder="Pattern name"
+            value={name}
+            onInput={(event) => setName(event.currentTarget.value)}
+          />
+          <button
+            disabled={!name.trim() || !validation.ok}
+            onClick={() => void save()}
+          >
+            {editingId ? "Update" : "Save current"}
+          </button>
+        </div>
+      </section>
+      {progress && (
+        <div class="progress">
+          <div>
+            <strong>Working…</strong>
+            <span>
+              {progress.completed} / {progress.total}
+            </span>
+          </div>
+          <progress value={progress.completed} max={progress.total} />
+          <button
+            onClick={() =>
+              void send({ type: "cancel-request", operationId: progress.id })
+            }
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+      <footer>Changes use GitHub’s native Viewed controls.</footer>
+    </main>
+  );
+}
+const root = document.getElementById("app");
+if (!root) throw new Error("Panel root is missing.");
+render(<App />, root);
