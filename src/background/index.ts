@@ -13,12 +13,15 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
     void configure(tabId, change.url ?? tab.url);
 });
 chrome.runtime.onMessage.addListener((message: unknown, sender) => {
-  if (
-    message &&
-    typeof message === "object" &&
-    (message as { type?: string }).type === "open-panel" &&
-    sender.tab?.id !== undefined
-  ) {
+  if (!message || typeof message !== "object" || sender.tab?.id === undefined)
+    return;
+  const type = (message as { type?: string }).type;
+  if (type === "open-panel")
     void chrome.sidePanel.open({ tabId: sender.tab.id });
-  }
+  if (type === "route-state")
+    void chrome.sidePanel.setOptions({
+      tabId: sender.tab.id,
+      enabled: (message as { supported?: boolean }).supported === true,
+      path: "panel.html",
+    });
 });

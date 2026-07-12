@@ -124,6 +124,13 @@ function installOpener(): void {
 async function initialize(): Promise<void> {
   const route = parsePullRequestRoute(location.href);
   if (!route) {
+    try {
+      void chrome.runtime
+        .sendMessage({ type: "route-state", supported: false })
+        .catch(() => undefined);
+    } catch {
+      // The extension was reloaded; the stale content context will be removed.
+    }
     revision += 1;
     routeKey = "";
     generatedPaths = new Set();
@@ -135,6 +142,9 @@ async function initialize(): Promise<void> {
     document.getElementById("patchharbour-open")?.remove();
     return;
   }
+  void chrome.runtime
+    .sendMessage({ type: "route-state", supported: true })
+    .catch(() => undefined);
   if (route.key !== routeKey) {
     routeKey = route.key;
     discoveredFiles.clear();

@@ -26,6 +26,9 @@ if (manifest.host_permissions.join(",") !== expectedHosts.join(",")) {
     "Host permissions are broader than GitHub Files Changed pages.",
   );
 }
+if (manifest.side_panel !== undefined) {
+  throw new Error("Manifest must not define a global side panel fallback.");
+}
 
 const required = [
   "background.js",
