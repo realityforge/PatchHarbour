@@ -1,3 +1,6 @@
+# Ignore IDEA project files
+.idea/
+
 dist/
 coverage/
 node_modules/
