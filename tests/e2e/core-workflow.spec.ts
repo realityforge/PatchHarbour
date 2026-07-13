@@ -173,6 +173,51 @@ test("discovers, previews, and executes a sanitized pull request", async ({
   );
 });
 
+test("accepts a viewed file disappearing when viewed files are hidden", async ({
+  page,
+}) => {
+  await loadContent(page);
+  await page.evaluate(() =>
+    history.replaceState({}, "", "?show-viewed-files=false"),
+  );
+  const state = await snapshot(page);
+  await expect(
+    send(page, {
+      type: "preview-request",
+      operationId: "hidden-viewed",
+      routeKey: state.routeKey,
+      revision: state.revision,
+      desiredState: "viewed",
+      expression: "src/app.ts",
+    }),
+  ).resolves.toMatchObject({ changeCount: 1 });
+  await page.locator("#diff-source button").evaluate((button) => {
+    button.addEventListener("click", () => button.closest("section")?.remove());
+  });
+
+  await expect(
+    send(page, { type: "execute-request", operationId: "hidden-viewed" }),
+  ).resolves.toMatchObject({
+    completed: 1,
+    total: 1,
+    done: true,
+    failures: [],
+  });
+  await expect(page.locator("#diff-source")).toHaveCount(0);
+  await expect(page.locator("#diff-generated button")).toHaveAttribute(
+    "aria-label",
+    "Not Viewed",
+  );
+  await expect(page.locator("#diff-docs button")).toHaveAttribute(
+    "aria-label",
+    "Viewed",
+  );
+  await expect(page.locator("#diff-test button")).toHaveAttribute(
+    "aria-label",
+    "Not Viewed",
+  );
+});
+
 test("limits generated operations and reports partial and total failures", async ({
   page,
 }) => {
