@@ -32,6 +32,8 @@ let executing = false;
 let generatedPaths = new Set<string>();
 const discoveredFiles = new Map<string, DiscoveredFile>();
 let discovering = false;
+let initializationGeneration = 0;
+let discoveryPromise: Promise<void> | null = null;
 
 void chrome.storage.local
   .get(null)
@@ -76,8 +78,7 @@ function snapshot(): PageSnapshot {
   };
 }
 
-async function discoverAllFiles(): Promise<void> {
-  if (discovering) return;
+async function discoverAllFiles(generation: number): Promise<void> {
   discovering = true;
   const previousScroll = window.scrollY;
   const regions = [
@@ -87,6 +88,7 @@ async function discoverAllFiles(): Promise<void> {
   ];
   try {
     for (const region of regions) {
+      if (generation !== initializationGeneration) return;
       region.scrollIntoView({ block: "center" });
       await new Promise((resolve) => setTimeout(resolve, 20));
       for (const file of discoverFiles(document).files)
@@ -95,8 +97,23 @@ async function discoverAllFiles(): Promise<void> {
   } finally {
     window.scrollTo({ top: previousScroll });
     discovering = false;
-    discoveryFingerprint = fingerprint();
+    if (generation === initializationGeneration)
+      discoveryFingerprint = fingerprint();
   }
+}
+
+function startDiscovery(generation: number): void {
+  void (async () => {
+    await discoveryPromise;
+    if (generation !== initializationGeneration) return;
+    const current = discoverAllFiles(generation);
+    discoveryPromise = current;
+    try {
+      await current;
+    } finally {
+      if (discoveryPromise === current) discoveryPromise = null;
+    }
+  })();
 }
 
 function installOpener(): void {
@@ -119,7 +136,7 @@ function installOpener(): void {
   document.body.append(button);
 }
 
-async function initialize(): Promise<void> {
+async function initialize(generation: number): Promise<void> {
   const route = parsePullRequestRoute(location.href);
   if (!route) {
     try {
@@ -152,12 +169,15 @@ async function initialize(): Promise<void> {
   }
   installOpener();
   const desired = await loadHideViewed();
+  if (generation !== initializationGeneration) return;
   const applied = await setHideViewed(document, desired);
+  if (generation !== initializationGeneration) return;
   filterObserved = await readHideViewed(document);
+  if (generation !== initializationGeneration) return;
   filterStatus =
     filterObserved === null ? "unsupported" : applied ? "ready" : "failed";
   discoveryFingerprint = fingerprint();
-  void discoverAllFiles();
+  startDiscovery(generation);
   if (!observer) {
     let timer = 0;
     observer = new MutationObserver(() => {
@@ -341,7 +361,8 @@ chrome.runtime.onMessage.addListener(
 );
 
 const initializeForNavigation = () => {
-  void initialize().catch(() => {
+  const generation = ++initializationGeneration;
+  void initialize(generation).catch(() => {
     observer?.disconnect();
     document.getElementById("patchharbour-open")?.remove();
   });
