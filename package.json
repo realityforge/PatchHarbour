@@ -10,7 +10,7 @@
   "scripts": {
     "build": "vite build && node scripts/validate-extension.mjs",
     "build:store": "PATCHHARBOUR_STORE_BUILD=1 vite build && node scripts/validate-extension.mjs && node scripts/package-extension.mjs",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm audit --audit-level=high",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:release && npm run build && npm audit --audit-level=high",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",

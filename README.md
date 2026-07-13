@@ -62,3 +62,7 @@ The extension has no analytics, remote service, or GitHub API integration. `side
 ## Testing real pull requests
 
 Viewed state belongs to the signed-in GitHub account. Before a manual mutation test, record a small file set and its initial state, perform deterministic actions, then restore and re-read every state.
+
+Before publishing a release, also complete the
+[native side-panel smoke check](docs/native-side-panel-smoke.md) against the
+packaged ZIP.

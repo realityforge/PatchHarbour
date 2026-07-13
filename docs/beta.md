@@ -12,6 +12,11 @@ directory, select the existing PatchHarbour entry in `chrome://extensions`, and
 use **Load unpacked** with the new directory. Confirm the version on the
 extension details page before deleting the previous directory.
 
+After a draft is created and before publishing the release, complete the
+[native side-panel release smoke](native-side-panel-smoke.md). The draft
+contains this checklist so the tester can record evidence against its exact
+packaged ZIP.
+
 ## Roll back
 
 Keep the previous verified archive. Remove or disable the current unpacked

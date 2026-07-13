@@ -6,6 +6,7 @@ export default defineConfig({
     exclude: [
       "tests/e2e/**",
       "tests/extension-smoke/**",
+      "scripts/**",
       "node_modules/**",
       "dist/**",
     ],
