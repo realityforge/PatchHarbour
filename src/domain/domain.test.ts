@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   compilePathPattern,
+  isPullRequestChangesUrl,
   isPlanCurrent,
   parsePullRequestRoute,
   planViewedState,
@@ -31,6 +32,12 @@ describe("pull request routes", () => {
       parsePullRequestRoute("https://github.example/a/b/pull/1/changes"),
     ).toBeNull();
     expect(parsePullRequestRoute("not a URL")).toBeNull();
+    expect(
+      parsePullRequestRoute(new URL("https://github.com/a/b/pull/2/changes/")),
+    ).toMatchObject({ pullNumber: 2 });
+    expect(
+      isPullRequestChangesUrl("https://github.com/a/b/pull/2/changes"),
+    ).toBe(true);
   });
 });
 
@@ -53,6 +60,14 @@ describe("path patterns", () => {
     expect(result.matches("src/a.generated.js")).toBe(true);
     expect(compilePathPattern("/[invalid/").ok).toBe(false);
     expect(compilePathPattern("   ").ok).toBe(false);
+  });
+
+  it("supports single-character and recursive globs", () => {
+    const single = compilePathPattern("src/?.ts");
+    const recursive = compilePathPattern("src/**test.ts");
+    expect(single.ok && single.matches("src/a.ts")).toBe(true);
+    expect(single.ok && single.matches("src/ab.ts")).toBe(false);
+    expect(recursive.ok && recursive.matches("src/unit/test.ts")).toBe(true);
   });
 });
 
@@ -89,6 +104,7 @@ describe("saved patterns", () => {
   });
 
   it("rejects malformed and future storage envelopes", () => {
+    expect(validateSavedPatternsEnvelope(null).ok).toBe(false);
     expect(validateSavedPatternsEnvelope({ version: 2, patterns: [] }).ok).toBe(
       false,
     );
@@ -104,6 +120,39 @@ describe("saved patterns", () => {
         envelope: { version: 1, patterns: [] },
       },
     );
+    expect(validateSavedPatternsEnvelope({ version: 1, patterns: {} }).ok).toBe(
+      false,
+    );
+    expect(
+      validateSavedPatternsEnvelope({ version: 1, patterns: [null] }).ok,
+    ).toBe(false);
+    expect(
+      validateSavedPatternsEnvelope({
+        version: 1,
+        patterns: [
+          { id: "a", name: "A", expression: "a" },
+          { id: " a ", name: "B", expression: "b" },
+        ],
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("requires every saved-pattern field", () => {
+    expect(
+      validateSavedPattern({ id: " ", name: "A", expression: "a" }),
+    ).toMatchObject({ field: "id" });
+    expect(
+      validateSavedPattern({ id: "a", name: " ", expression: "a" }),
+    ).toMatchObject({ field: "name" });
+    expect(
+      validateSavedPattern({ id: "a", name: "A", expression: " " }),
+    ).toMatchObject({ field: "expression" });
+    expect(
+      validateSavedPatternsEnvelope({
+        version: 1,
+        patterns: [{ id: 1, name: "A", expression: "a" }],
+      }).ok,
+    ).toBe(false);
   });
 });
 

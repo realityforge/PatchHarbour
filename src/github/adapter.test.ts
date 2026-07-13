@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   discoverFiles,
+  findViewedControl,
   readHideViewed,
+  readTotalFileCount,
   readWhitespaceIgnored,
   setFileViewed,
   setHideViewed,
@@ -32,6 +34,30 @@ describe("GitHub adapter", () => {
     const doc = page();
     doc.querySelector("[data-path]")?.remove();
     expect(discoverFiles(doc).completeness).toBe("partial");
+  });
+  it("reads totals from the selected tab and reports unknown or unsupported markup", () => {
+    const tab = new DOMParser().parseFromString(
+      `<div role="tab" aria-selected="true">Files changed (12)</div>`,
+      "text/html",
+    );
+    expect(readTotalFileCount(tab)).toBe(12);
+    expect(discoverFiles(tab).completeness).toBe("partial");
+    expect(discoverFiles(new Document()).completeness).toBe("unknown");
+    const unsupported = new DOMParser().parseFromString(
+      `<span id="files_tab_counter">1</span><div data-path="src/a.ts"></div>`,
+      "text/html",
+    );
+    expect(discoverFiles(unsupported).completeness).toBe("unsupported");
+  });
+  it("returns missing controls and avoids clicking an already-correct file", async () => {
+    const doc = page();
+    expect(findViewedControl(doc, "missing.ts")).toBeNull();
+    await expect(
+      setFileViewed(doc, "dist/a.js", "viewed"),
+    ).resolves.toBeUndefined();
+    await expect(setFileViewed(doc, "missing.ts", "viewed")).rejects.toThrow(
+      "Viewed control disappeared",
+    );
   });
   it("supports GitHub's progressive button UI without generated false positives", async () => {
     const doc = new DOMParser().parseFromString(
@@ -70,6 +96,13 @@ describe("GitHub adapter", () => {
     expect(discoverFiles(doc).files).toEqual([
       { path: "database/schema.sql", viewed: false, generated: true },
     ]);
+  });
+  it("recognizes GitHub's generated label", () => {
+    const doc = new DOMParser().parseFromString(
+      `<span id="files_tab_counter">1</span><div data-path="dist/output.js"><span class="Label">Generated</span><label><input type="checkbox">Viewed</label></div>`,
+      "text/html",
+    );
+    expect(discoverFiles(doc).files[0]?.generated).toBe(true);
   });
   it("drives GitHub's Viewed files menu item as a hide preference", async () => {
     const doc = new DOMParser().parseFromString(
