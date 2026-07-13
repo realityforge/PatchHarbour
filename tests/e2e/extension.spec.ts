@@ -51,7 +51,7 @@ test("renders the built panel against a content-script contract", async () => {
         completeness: "complete",
         files: [{ path: "src/example.ts", viewed: false, generated: false }],
         totalCount: 43,
-        discovering: true,
+        discovering: false,
         whitespaceIgnored: false,
         filter: { desired: false, observed: false, status: "ready" },
       };

@@ -129,13 +129,13 @@ export function discoverFiles(document: Document): GithubDiscovery {
       });
   }
   const marker = document.querySelector(
-    '[data-testid*="virtual"], [aria-label*="Load more" i], button[data-testid*="load-more"], [data-testid="progressive-diffs-list"]',
+    '[data-testid*="virtual"], [aria-label*="Load more" i], button[data-testid*="load-more"]',
   );
   const total = readTotalFileCount(document);
   let completeness: DiscoveryCompleteness = "unknown";
-  if (marker || (total !== null && total !== files.size))
-    completeness = "partial";
-  else if (total !== null) completeness = "complete";
+  if (total !== null)
+    completeness = files.size >= total ? "complete" : "partial";
+  else if (marker) completeness = "partial";
   if (roots.length > 0 && files.size === 0) completeness = "unsupported";
   return { files: [...files.values()], completeness };
 }

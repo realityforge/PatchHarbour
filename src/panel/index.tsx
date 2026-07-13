@@ -313,7 +313,8 @@ function App() {
     }
   }
 
-  const domUnavailable = !snapshot || snapshot.completeness === "unsupported";
+  const domUnavailable =
+    !snapshot || snapshot.discovering || snapshot.completeness !== "complete";
   const discoveredCount = snapshot?.files.length ?? 0;
   const totalCount = snapshot?.totalCount;
   const discoveryRatio = totalCount

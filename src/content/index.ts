@@ -62,16 +62,26 @@ function snapshot(): PageSnapshot {
     discoveredFiles.set(file.path, file);
     if (file.generated) generatedPaths.add(file.path);
   }
+  const totalCount = readTotalFileCount(document);
+  const accumulatedFiles = [...discoveredFiles.values()];
+  const completeness =
+    discovery.completeness === "unsupported"
+      ? "unsupported"
+      : totalCount !== null
+        ? accumulatedFiles.length >= totalCount
+          ? "complete"
+          : "partial"
+        : discovery.completeness;
   return {
     type: "page-snapshot",
     routeKey,
     revision,
-    completeness: discovery.completeness,
-    files: [...discoveredFiles.values()].map((file) => ({
+    completeness,
+    files: accumulatedFiles.map((file) => ({
       ...file,
       generated: file.generated || generatedPaths.has(file.path),
     })),
-    totalCount: readTotalFileCount(document),
+    totalCount,
     discovering,
     whitespaceIgnored: readWhitespaceIgnored(document.location.href),
     filter: {
@@ -272,6 +282,17 @@ chrome.runtime.onMessage.addListener(
           return;
         }
         const current = snapshot();
+        if (current.discovering || current.completeness !== "complete") {
+          respond({
+            type: "operation-preview",
+            operationId: request.operationId,
+            changeCount: 0,
+            skippedCount: 0,
+            requiresConfirmation: false,
+            error: "Wait for PatchHarbour to discover every changed file.",
+          });
+          return;
+        }
         if (request.routeKey !== current.routeKey) {
           respond({
             type: "operation-preview",

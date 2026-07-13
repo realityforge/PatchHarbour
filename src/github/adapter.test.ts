@@ -7,6 +7,7 @@ import {
   readWhitespaceIgnored,
   setFileViewed,
   setHideViewed,
+  setWhitespaceIgnored,
   urlWithWhitespaceIgnored,
 } from "./adapter";
 
@@ -43,6 +44,11 @@ describe("GitHub adapter", () => {
     expect(readTotalFileCount(tab)).toBe(12);
     expect(discoverFiles(tab).completeness).toBe("partial");
     expect(discoverFiles(new Document()).completeness).toBe("unknown");
+    const loading = new DOMParser().parseFromString(
+      `<button aria-label="Load more files">Load more</button>`,
+      "text/html",
+    );
+    expect(discoverFiles(loading).completeness).toBe("partial");
     const unsupported = new DOMParser().parseFromString(
       `<span id="files_tab_counter">1</span><div data-path="src/a.ts"></div>`,
       "text/html",
@@ -74,6 +80,13 @@ describe("GitHub adapter", () => {
     );
     await setFileViewed(doc, "src/generated-name.ts", "viewed");
     expect(discoverFiles(doc).files[0]?.viewed).toBe(true);
+  });
+  it("reports a progressive diff complete when every file is present", () => {
+    const doc = new DOMParser().parseFromString(
+      `<span id="files_tab_counter">1</span><div data-testid="progressive-diffs-list"><div role="region" id="diff-1" aria-labelledby="file-1"><h3 id="file-1"><a href="#diff-1">src/a.ts</a></h3><button aria-label="Not Viewed">Viewed</button></div></div>`,
+      "text/html",
+    );
+    expect(discoverFiles(doc).completeness).toBe("complete");
   });
   it("waits for GitHub to update a Viewed control", async () => {
     const doc = new DOMParser().parseFromString(
@@ -157,5 +170,7 @@ describe("GitHub adapter", () => {
     expect(shown.searchParams.has("w")).toBe(false);
     expect(shown.searchParams.get("diff")).toBe("split");
     expect(shown.hash).toBe("#diff-example");
+    history.replaceState({}, "", "/pull/8/changes?w=1");
+    expect(setWhitespaceIgnored(document, true)).toBe(true);
   });
 });

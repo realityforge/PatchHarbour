@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T02
+current_focus: T03
 approval:
   status: approved
   date: 2026-07-13
@@ -41,7 +41,7 @@ tasks:
 
   - id: T02
     title: Serialize operations and make cancellation authoritative
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T01]
     acceptance_criteria:
@@ -49,11 +49,16 @@ tasks:
       - Cancel remains in progress until execution stops and reports final counts
     files_touched:
       [src/content/index.ts, src/panel/index.tsx, src/domain/messages.ts, tests]
-    evidence: []
+    evidence:
+      - command: npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:e2e
+        result: pass
+    commit:
+      hash: "0711725"
+      message: "fix(operations): serialize and cancel safely"
 
   - id: T03
     title: Correct discovery completeness and partial-operation safety
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T01]
     acceptance_criteria:
@@ -202,3 +207,7 @@ history:
     task: T01
     commit: 1fa82fc
     note: Added request-correlated errors and accessible operation feedback.
+  - timestamp: 2026-07-13
+    task: T02
+    commit: "0711725"
+    note: Serialized execution and made cancellation acknowledgement non-terminal.
