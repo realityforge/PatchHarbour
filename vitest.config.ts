@@ -20,7 +20,18 @@ export default defineConfig({
         "src/domain/saved-pattern.ts",
         "src/github/adapter.ts",
       ],
-      thresholds: { branches: 85, functions: 85, lines: 85, statements: 85 },
+      thresholds: {
+        branches: 85,
+        functions: 85,
+        lines: 85,
+        statements: 85,
+        "src/github/adapter.ts": {
+          branches: 85,
+          functions: 85,
+          lines: 85,
+          statements: 85,
+        },
+      },
     },
   },
 });

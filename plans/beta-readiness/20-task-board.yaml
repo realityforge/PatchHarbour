@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T07
+current_focus: T09
 approval:
   status: approved
   date: 2026-07-13
@@ -124,14 +124,19 @@ tasks:
 
   - id: T07
     title: Test panel-opener lifecycle and whitespace navigation
-    status: in_progress
+    status: completed
     priority: medium
     depends_on: [T06]
     acceptance_criteria:
       - Tests cover open, close, tab switch, reload reconnect, and overlapping ports
       - Real URL transition with and without w=1 preserves other URL state
     files_touched: [tests, src/content, src/panel]
-    evidence: []
+    evidence:
+      - command: npm run format:check && npm run lint && npm run typecheck && npm run test:e2e
+        result: pass
+    commit:
+      hash: b0317e1
+      message: "test(e2e): cover panel connection lifecycle"
 
   - id: T08
     title: Scope generated identity to the current PR revision
@@ -151,7 +156,7 @@ tasks:
 
   - id: T09
     title: Expand browser-logic coverage and per-file gates
-    status: pending
+    status: in_progress
     priority: medium
     depends_on: [T06, T07]
     acceptance_criteria:
@@ -256,3 +261,7 @@ history:
     task: T06
     commit: c8e9200
     note: Added sanitized end-to-end coverage for review workflows and navigation.
+  - timestamp: 2026-07-13
+    task: T07
+    commit: b0317e1
+    note: Covered opener port overlap, tab switching, reconnect, and whitespace navigation.

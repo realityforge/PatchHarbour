@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   discoverFiles,
   findViewedControl,
@@ -117,6 +117,31 @@ describe("GitHub adapter", () => {
     );
     expect(discoverFiles(doc).files[0]?.generated).toBe(true);
   });
+  it("reads alternate legacy paths and accessible checkbox labels", () => {
+    const doc = new DOMParser().parseFromString(
+      `<span id="files_tab_counter">2</span>
+       <div class="file" data-file-path="\u200esrc/legacy.ts\u200e"><input type="checkbox" aria-label="Viewed" checked></div>
+       <div data-tagsearch-path="src/tagged.ts"><label for="tagged">Viewed file</label><input id="tagged" type="checkbox"></div>`,
+      "text/html",
+    );
+    expect(discoverFiles(doc).files).toEqual([
+      { path: "src/legacy.ts", viewed: true, generated: false },
+      { path: "src/tagged.ts", viewed: false, generated: false },
+    ]);
+  });
+  it("reads progressive headings from titles and semantic generated markers", () => {
+    const doc = new DOMParser().parseFromString(
+      `<span id="files_tab_counter">2</span><div data-testid="progressive-diffs-list">
+       <div role="region" id="diff-one" aria-labelledby="heading-one"><h3 id="heading-one"><a href="#diff-one" title="src/titled.ts">abbreviated</a></h3><span title="Generated file"></span><button aria-label="Viewed" aria-pressed="false"></button></div>
+       <div role="region" id="diff-two"><h2><a href="#diff-two">src/pressed.ts</a></h2><button aria-label="Not Viewed" aria-pressed="true"></button></div>
+       </div>`,
+      "text/html",
+    );
+    expect(discoverFiles(doc).files).toEqual([
+      { path: "src/titled.ts", viewed: true, generated: true },
+      { path: "src/pressed.ts", viewed: true, generated: false },
+    ]);
+  });
   it("drives GitHub's Viewed files menu item as a hide preference", async () => {
     const doc = new DOMParser().parseFromString(
       `<button aria-label="Filter options"></button><div role="menuitemcheckbox" aria-checked="true">Viewed files</div>`,
@@ -155,6 +180,46 @@ describe("GitHub adapter", () => {
     history.replaceState({}, "", "/pull/1/changes?show-viewed-files=false");
     await expect(readHideViewed(document)).resolves.toBe(true);
     await expect(setHideViewed(document, true)).resolves.toBe(true);
+  });
+  it("reads both stable show-viewed-files URL states", async () => {
+    history.replaceState({}, "", "/pull/1/changes?show-viewed-files=true");
+    await expect(readHideViewed(document)).resolves.toBe(false);
+    history.replaceState({}, "", "/pull/1/changes?show-viewed-files=false");
+    await expect(readHideViewed(document)).resolves.toBe(true);
+  });
+  it("does not click a Viewed menu already matching the preference", async () => {
+    const doc = new DOMParser().parseFromString(
+      `<div role="menuitemcheckbox" aria-checked="false">Viewed files</div>`,
+      "text/html",
+    );
+    const item = doc.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
+    if (!item) throw new Error("menu fixture missing");
+    const clicked = vi.fn();
+    item.addEventListener("click", clicked);
+    await expect(setHideViewed(doc, true)).resolves.toBe(true);
+    expect(clicked).not.toHaveBeenCalled();
+  });
+  it("opens a text-labelled Filter options button", async () => {
+    const doc = new DOMParser().parseFromString(
+      `<button>Filter options</button>`,
+      "text/html",
+    );
+    doc.querySelector("button")?.addEventListener("click", () => {
+      const item = doc.createElement("div");
+      item.setAttribute("role", "menuitemcheckbox");
+      item.setAttribute("aria-checked", "false");
+      item.textContent = "Viewed files";
+      doc.body.append(item);
+    });
+    await expect(readHideViewed(doc)).resolves.toBe(true);
+  });
+  it("returns null when no Viewed filter can be rendered", async () => {
+    vi.useFakeTimers();
+    const doc = new DOMParser().parseFromString("<main></main>", "text/html");
+    const result = readHideViewed(doc);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(result).resolves.toBeNull();
+    vi.useRealTimers();
   });
   it("reads and updates GitHub's whitespace URL state", () => {
     const source =
