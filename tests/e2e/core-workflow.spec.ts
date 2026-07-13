@@ -212,6 +212,70 @@ test("allows mark viewed from a complete hidden-files sweep", async ({
   });
 });
 
+test("reconciles a manual viewed click without restarting discovery", async ({
+  page,
+}) => {
+  await loadContent(page);
+  await page.evaluate(() => {
+    localStorage.setItem("__hideViewed", "true");
+    history.replaceState({}, "", "?show-viewed-files=false");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect
+    .poll(async () => {
+      const value = await snapshot(page);
+      const filter = value.filter;
+      return {
+        count: Array.isArray(value.files) ? value.files.length : 0,
+        discovering: value.discovering,
+        observed:
+          typeof filter === "object" && filter !== null && "observed" in filter
+            ? filter.observed
+            : undefined,
+      };
+    })
+    .toEqual({ count: 4, discovering: false, observed: true });
+  await page.evaluate(() => {
+    const state = globalThis as typeof globalThis & { __scrollCount?: number };
+    state.__scrollCount = 0;
+    const nativeScrollTo = scrollTo.bind(globalThis);
+    globalThis.scrollTo = ((
+      first?: number | ScrollToOptions,
+      second?: number,
+    ) => {
+      state.__scrollCount = (state.__scrollCount ?? 0) + 1;
+      if (typeof first === "number") nativeScrollTo(first, second ?? 0);
+      else nativeScrollTo(first);
+    }) as typeof scrollTo;
+    document
+      .querySelector("#diff-source button")
+      ?.addEventListener("click", () =>
+        document.querySelector("#diff-source")?.remove(),
+      );
+  });
+
+  await page.locator("#diff-source button").click();
+  await expect
+    .poll(async () => {
+      const value = await snapshot(page);
+      const files: unknown[] = Array.isArray(value.files) ? value.files : [];
+      return files.some((file) => {
+        if (typeof file !== "object" || file === null) return false;
+        const candidate = file as Record<string, unknown>;
+        return candidate.path === "src/app.ts" && candidate.viewed === true;
+      });
+    })
+    .toBe(true);
+  await page.waitForTimeout(200);
+  expect(
+    await page.evaluate(
+      () =>
+        (globalThis as typeof globalThis & { __scrollCount?: number })
+          .__scrollCount,
+    ),
+  ).toBe(0);
+});
+
 test("limits generated operations and reports partial and total failures", async ({
   page,
 }) => {
