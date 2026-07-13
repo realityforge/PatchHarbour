@@ -35,12 +35,15 @@ test("renders the built panel against a content-script contract", async () => {
   try {
     const page = await browser.newPage();
     await page.addInitScript(() => {
-      const savedPatterns = {
+      let savedPatterns = {
         version: 1,
         patterns: [
           { id: "docs", name: "Documentation", expression: "docs/**" },
         ],
       };
+      const storageListeners: ((
+        changes: Record<string, chrome.storage.StorageChange>,
+      ) => void)[] = [];
       const snapshot = {
         type: "page-snapshot",
         routeKey: "realityforge/braid/pull/8/changes",
@@ -65,11 +68,27 @@ test("renders the built panel against a content-script contract", async () => {
           storage: {
             sync: {
               get: () => Promise.resolve({ savedPatterns }),
-              set: () => Promise.resolve(),
+              set: (value: { savedPatterns: typeof savedPatterns }) => {
+                savedPatterns = value.savedPatterns;
+                for (const listener of storageListeners)
+                  listener({ savedPatterns: { newValue: savedPatterns } });
+                return Promise.resolve();
+              },
             },
             onChanged: {
-              addListener: () => undefined,
-              removeListener: () => undefined,
+              addListener: (
+                listener: (
+                  changes: Record<string, chrome.storage.StorageChange>,
+                ) => void,
+              ) => storageListeners.push(listener),
+              removeListener: (
+                listener: (
+                  changes: Record<string, chrome.storage.StorageChange>,
+                ) => void,
+              ) => {
+                const index = storageListeners.indexOf(listener);
+                if (index >= 0) storageListeners.splice(index, 1);
+              },
             },
           },
           runtime: {
@@ -106,6 +125,24 @@ test("renders the built panel against a content-script contract", async () => {
     });
     await removal.click();
     await expect(removal).toBeVisible();
+
+    await page
+      .getByRole("button", { name: /Documentation/ })
+      .first()
+      .click();
+    await expect(page.getByPlaceholder("Pattern name")).toHaveValue(
+      "Documentation",
+    );
+    await expect(page.getByRole("button", { name: "Update" })).toBeVisible();
+    page.once("dialog", async (dialog) => dialog.accept());
+    await removal.click();
+    await expect(
+      page.getByRole("button", { name: "Remove saved pattern Documentation" }),
+    ).toHaveCount(0);
+    await expect(page.getByPlaceholder("Pattern name")).toHaveValue("");
+    await expect(
+      page.getByRole("button", { name: "Save current" }),
+    ).toBeVisible();
   } finally {
     await browser.close();
     server.close();

@@ -33,6 +33,16 @@ let generatedPaths = new Set<string>();
 const discoveredFiles = new Map<string, DiscoveredFile>();
 let discovering = false;
 
+void chrome.storage.local
+  .get(null)
+  .then((stored) => {
+    const legacyKeys = Object.keys(stored).filter((key) =>
+      key.startsWith("generated-files:"),
+    );
+    if (legacyKeys.length > 0) return chrome.storage.local.remove(legacyKeys);
+  })
+  .catch(() => undefined);
+
 function fingerprint(): string {
   const discovery = discoverFiles(document);
   return JSON.stringify([
