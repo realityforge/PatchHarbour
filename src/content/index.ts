@@ -243,6 +243,7 @@ async function initialize(generation: number): Promise<void> {
       if (!executing && !discovering) {
         clearTimeout(timer);
         timer = window.setTimeout(() => {
+          if (executing || discovering) return;
           const next = fingerprint();
           if (next !== discoveryFingerprint) {
             discoveryFingerprint = next;

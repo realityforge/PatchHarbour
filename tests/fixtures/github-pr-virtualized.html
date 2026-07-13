@@ -4,38 +4,96 @@
     <meta charset="UTF-8" />
     <title>Virtualized pull request</title>
   </head>
-  <body style="min-height: 1800px">
-    <nav><a role="tab" aria-selected="true">Files changed (2)</a></nav>
+  <body style="min-height: 1500px">
+    <nav><a role="tab" aria-selected="true">Files changed (8)</a></nav>
     <main data-testid="progressive-diffs-list"></main>
     <script>
-      const viewed = new Map([
-        ["src/top.ts", false],
-        ["src/bottom.ts", false],
-      ]);
+      const paths = [
+        "src/api/client.ts",
+        "src/api/types.ts",
+        "src/components/header.tsx",
+        "src/components/footer.tsx",
+        "src/domain/review.ts",
+        "src/domain/review.test.ts",
+        "docs/review-workflow.md",
+        "scripts/check-release.mjs",
+      ];
+      const viewed = new Map(paths.map((path) => [path, false]));
+      const visits = new Map();
       let virtualTop = 0;
-      const render = () => {
-        const path = virtualTop < 500 ? "src/top.ts" : "src/bottom.ts";
-        const id = path.endsWith("top.ts") ? "top" : "bottom";
+      let renderGeneration = 0;
+      let maximumWindow = 0;
+      const scrolls = [];
+      let routeChangeScrollIndex = null;
+      let signalSweepStarted;
+      const sweepStarted = new Promise((resolve) => {
+        signalSweepStarted = resolve;
+      });
+      const windowIndex = () =>
+        Math.min(paths.length / 2 - 1, Math.floor(virtualTop / 700));
+      const render = (generation) => {
+        if (generation !== renderGeneration) return;
+        const index = windowIndex();
         const main = document.querySelector("main");
-        main.innerHTML = `<section role="region" id="diff-${id}" aria-labelledby="title-${id}"><h2 id="title-${id}"><a href="#diff-${id}" title="${path}">${path}</a></h2><button aria-label="${viewed.get(path) ? "Viewed" : "Not Viewed"}" type="button">Viewed</button></section>`;
-        main.querySelector("button").addEventListener("click", (event) => {
-          viewed.set(path, !viewed.get(path));
-          event.currentTarget.setAttribute(
-            "aria-label",
-            viewed.get(path) ? "Viewed" : "Not Viewed",
-          );
+        main.replaceChildren(
+          ...paths.slice(index * 2, index * 2 + 2).map((path) => {
+            const id = `virtual-${paths.indexOf(path)}`;
+            const section = document.createElement("section");
+            section.setAttribute("role", "region");
+            section.id = `diff-${id}`;
+            section.setAttribute("aria-labelledby", `title-${id}`);
+            section.innerHTML = `<h2 id="title-${id}"><a href="#diff-${id}" title="${path}">${path}</a></h2><button aria-label="${viewed.get(path) ? "Viewed" : "Not Viewed"}" type="button">Viewed</button>`;
+            section
+              .querySelector("button")
+              .addEventListener("click", (event) => {
+                viewed.set(path, !viewed.get(path));
+                event.currentTarget.setAttribute(
+                  "aria-label",
+                  viewed.get(path) ? "Viewed" : "Not Viewed",
+                );
+              });
+            return section;
+          }),
+        );
+      };
+      const scheduleRender = () => {
+        const generation = ++renderGeneration;
+        const index = windowIndex();
+        const count = (visits.get(index) ?? 0) + 1;
+        visits.set(index, count);
+        document.querySelector("main").replaceChildren();
+        requestAnimationFrame(() => {
+          if (index % 2 === 1 && count === 1)
+            requestAnimationFrame(() => render(generation));
+          else render(generation);
         });
       };
       const nativeScrollTo = scrollTo.bind(globalThis);
       globalThis.scrollTo = (options, y) => {
         virtualTop =
           typeof options === "object" ? (options.top ?? 0) : (y ?? 0);
-        document.querySelector("main").replaceChildren();
-        document.body.style.minHeight = virtualTop < 500 ? "1800px" : "2200px";
+        scrolls.push(virtualTop);
+        signalSweepStarted?.();
+        signalSweepStarted = undefined;
+        maximumWindow = Math.max(maximumWindow, windowIndex());
+        document.body.style.minHeight = `${1500 + maximumWindow * 700}px`;
         nativeScrollTo(options, y);
-        requestAnimationFrame(render);
+        scheduleRender();
       };
-      render();
+      globalThis.__virtualizer = {
+        paths,
+        markRouteChange: () => {
+          routeChangeScrollIndex = scrolls.length;
+        },
+        scrollsAfterRouteChange: () =>
+          routeChangeScrollIndex === null
+            ? []
+            : scrolls.slice(routeChangeScrollIndex),
+        sweepStarted,
+        viewed: (path) => viewed.get(path),
+        visits: () => Object.fromEntries(visits),
+      };
+      scheduleRender();
     </script>
   </body>
 </html>

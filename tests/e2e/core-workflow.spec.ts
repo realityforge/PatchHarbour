@@ -25,6 +25,8 @@ async function loadContent(
   page: Page,
   html = fixture,
   expectedTotal = 4,
+  afterInjection?: (page: Page) => Promise<void>,
+  expectedRouteKey = "acme/widget/pull/7/changes",
 ): Promise<void> {
   const dist = resolve(import.meta.dirname, "../../dist");
   await page.route(`${assetOrigin}/**`, (route) => {
@@ -43,10 +45,12 @@ async function loadContent(
     "https://github.com/acme/widget/pull/7/changes?show-viewed-files=true",
   );
   await page.addScriptTag({ type: "module", url: `${assetOrigin}/content.js` });
+  await afterInjection?.(page);
   await expect
     .poll(() => send(page, { type: "snapshot-request" }))
     .toMatchObject({
       type: "page-snapshot",
+      routeKey: expectedRouteKey,
       completeness: "complete",
       totalCount: expectedTotal,
     });
@@ -349,41 +353,103 @@ test("hides the opener until every panel connection closes", async ({
   await expect(opener).toBeVisible();
 });
 
-test("mounts and mutates replaced virtualized regions by exact path", async ({
+test("discovers and mutates many recycled virtualized windows", async ({
   page,
 }) => {
-  await loadContent(page, virtualizedFixture, 2);
-  await page.waitForTimeout(200);
+  await loadContent(page, virtualizedFixture, 8);
   const state = await snapshot(page);
-  expect(state.files).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ path: "src/top.ts" }),
-      expect.objectContaining({ path: "src/bottom.ts" }),
-    ]),
-  );
+  const expectedPaths = [
+    "src/api/client.ts",
+    "src/api/types.ts",
+    "src/components/header.tsx",
+    "src/components/footer.tsx",
+    "src/domain/review.ts",
+    "src/domain/review.test.ts",
+    "docs/review-workflow.md",
+    "scripts/check-release.mjs",
+  ];
+  expect(
+    (state.files as { path: string }[]).map(({ path }) => path).sort(),
+  ).toEqual([...expectedPaths].sort());
+  expect(state).toMatchObject({ completeness: "complete", totalCount: 8 });
   await send(page, {
     type: "preview-request",
     operationId: "virtualized",
     routeKey: state.routeKey,
     revision: state.revision,
     desiredState: "viewed",
-    expression: "src/**",
+    expression: "**",
   });
   await expect(
     send(page, { type: "execute-request", operationId: "virtualized" }),
-  ).resolves.toMatchObject({ completed: 2, failures: [] });
-  await page.evaluate(() => scrollTo(0, 0));
-  await expect(page.locator("a[title='src/top.ts']")).toBeVisible();
-  await expect(page.locator("main button")).toHaveAttribute(
-    "aria-label",
-    "Viewed",
+  ).resolves.toMatchObject({ completed: 8, total: 8, failures: [] });
+
+  const visits = await page.evaluate(() =>
+    (
+      globalThis as typeof globalThis & {
+        __virtualizer: { visits: () => Record<string, number> };
+      }
+    ).__virtualizer.visits(),
   );
-  await page.evaluate(() => scrollTo(0, 1200));
-  await expect(page.locator("a[title='src/bottom.ts']")).toBeVisible();
-  await expect(page.locator("main button")).toHaveAttribute(
-    "aria-label",
-    "Viewed",
+  expect(Object.keys(visits)).toHaveLength(4);
+  expect(Object.values(visits).every((count) => count > 1)).toBe(true);
+
+  for (const [index, path] of expectedPaths.entries()) {
+    await page.evaluate((top) => scrollTo(0, top), Math.floor(index / 2) * 700);
+    await expect(page.locator(`a[title='${path}']`)).toBeVisible();
+    await expect(
+      page
+        .locator(`a[title='${path}']`)
+        .locator("xpath=ancestor::section//button"),
+    ).toHaveAttribute("aria-label", "Viewed");
+  }
+});
+
+test("abandons a virtualized sweep when the review route changes", async ({
+  page,
+}) => {
+  await loadContent(
+    page,
+    virtualizedFixture,
+    8,
+    async (fixturePage) => {
+      await fixturePage.evaluate(async () => {
+        await (
+          globalThis as typeof globalThis & {
+            __virtualizer: { sweepStarted: Promise<void> };
+          }
+        ).__virtualizer.sweepStarted;
+        history.pushState(
+          {},
+          "",
+          "/acme/widget/pull/8/changes?show-viewed-files=true",
+        );
+        (
+          globalThis as typeof globalThis & {
+            __virtualizer: { markRouteChange: () => void };
+          }
+        ).__virtualizer.markRouteChange();
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+    },
+    "acme/widget/pull/8/changes",
   );
+
+  const state = await snapshot(page);
+  expect(state).toMatchObject({
+    routeKey: "acme/widget/pull/8/changes",
+    completeness: "complete",
+    totalCount: 8,
+  });
+  expect(state.files as { path: string }[]).toHaveLength(8);
+  const scrollsAfterRouteChange = await page.evaluate(() =>
+    (
+      globalThis as typeof globalThis & {
+        __virtualizer: { scrollsAfterRouteChange: () => number[] };
+      }
+    ).__virtualizer.scrollsAfterRouteChange(),
+  );
+  expect(scrollsAfterRouteChange[0]).toBe(0);
 });
 
 test("rebuilds generated identity after a same-route DOM revision", async ({
