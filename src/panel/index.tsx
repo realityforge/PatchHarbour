@@ -364,14 +364,14 @@ function App() {
         <div class="segmented">
           <button
             class={snapshot?.filter.desired ? "active" : ""}
-            disabled={domUnavailable || busy !== null}
+            disabled={!snapshot || busy !== null}
             onClick={() => void filter(true)}
           >
             {busy === "filter:true" ? "Applying…" : "Hide viewed"}
           </button>
           <button
             class={!snapshot?.filter.desired ? "active" : ""}
-            disabled={domUnavailable || busy !== null}
+            disabled={!snapshot || busy !== null}
             onClick={() => void filter(false)}
           >
             {busy === "filter:false" ? "Applying…" : "Show viewed"}
@@ -395,14 +395,14 @@ function App() {
         <div class="segmented">
           <button
             class={!snapshot?.whitespaceIgnored ? "active" : ""}
-            disabled={domUnavailable || busy !== null}
+            disabled={!snapshot || busy !== null}
             onClick={() => void whitespace(false)}
           >
             {busy === "whitespace:false" ? "Applying…" : "Show whitespace"}
           </button>
           <button
             class={snapshot?.whitespaceIgnored ? "active" : ""}
-            disabled={domUnavailable || busy !== null}
+            disabled={!snapshot || busy !== null}
             onClick={() => void whitespace(true)}
           >
             {busy === "whitespace:true" ? "Applying…" : "Ignore whitespace"}

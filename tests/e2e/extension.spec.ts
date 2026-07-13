@@ -199,6 +199,12 @@ test("renders the built panel against a content-script contract", async () => {
       await expect(
         page.getByRole("button", { name: "Mark viewed" }).first(),
       ).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Show viewed" }),
+      ).toBeEnabled();
+      await expect(
+        page.getByRole("button", { name: "Ignore whitespace" }),
+      ).toBeEnabled();
       await page.screenshot({
         path: resolve(assetDirectory, "discovery-progress-640x400.png"),
       });
