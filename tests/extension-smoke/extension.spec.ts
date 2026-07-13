@@ -86,6 +86,13 @@ test("runs the packaged extension against a GitHub pull request", async () => {
     });
     await expect(github.locator("#patchharbour-open")).toBeAttached();
 
+    await expression.fill("docs/guide.md");
+    await matchSection.getByRole("button", { name: "Mark unviewed" }).click();
+    await expect(panel.getByText("Changed 1 files.")).toBeVisible({
+      timeout: 15_000,
+    });
+    await github.waitForURL(/show-viewed-files=false/);
+
     await panel.getByRole("button", { name: "Ignore whitespace" }).click();
     await github.waitForURL(/w=1/);
     expect(github.url()).toContain("show-viewed-files=false");

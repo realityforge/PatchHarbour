@@ -40,6 +40,19 @@ let initializationGeneration = 0;
 let discoveryPromise: Promise<void> | null = null;
 let panelConnections = 0;
 
+async function filterOverride(
+  desired?: boolean | null,
+): Promise<boolean | null> {
+  const response = (await chrome.runtime.sendMessage({
+    type: desired === undefined ? "get-filter-override" : "set-filter-override",
+    routeKey,
+    ...(desired !== undefined && { desired }),
+  })) as { type?: string; desired?: boolean | null } | undefined;
+  return response?.type === "filter-override-result"
+    ? (response.desired ?? null)
+    : null;
+}
+
 async function mountViewedFile(
   path: string,
   generation: number,
@@ -229,7 +242,9 @@ async function initialize(generation: number): Promise<void> {
   installOpener();
   const desired = await loadHideViewed();
   if (generation !== initializationGeneration) return;
-  const applied = await setHideViewed(document, desired);
+  const override = await filterOverride();
+  if (generation !== initializationGeneration) return;
+  const applied = await setHideViewed(document, override ?? desired);
   if (generation !== initializationGeneration) return;
   filterObserved = await readHideViewed(document);
   if (generation !== initializationGeneration) return;
@@ -279,8 +294,25 @@ chrome.runtime.onMessage.addListener(
         return;
       }
       if (request.type === "filter-request") {
+        await filterOverride(null);
         await saveHideViewed(request.desired);
         const ok = await setHideViewed(document, request.desired);
+        filterObserved = await readHideViewed(document);
+        filterStatus =
+          filterObserved === null ? "unsupported" : ok ? "ready" : "failed";
+        respond({
+          type: "filter-result",
+          ok,
+          ...(!ok && {
+            error: "GitHub's Hide viewed control is not currently available.",
+          }),
+        });
+        return;
+      }
+      if (request.type === "operational-filter-request") {
+        await filterOverride(request.desired);
+        const desired = request.desired ?? (await loadHideViewed());
+        const ok = await setHideViewed(document, desired);
         filterObserved = await readHideViewed(document);
         filterStatus =
           filterObserved === null ? "unsupported" : ok ? "ready" : "failed";
@@ -325,7 +357,12 @@ chrome.runtime.onMessage.addListener(
           return;
         }
         const current = snapshot();
-        if (current.discovering || current.completeness !== "complete") {
+        const hiddenFilesAreAlreadyViewed =
+          request.desiredState === "viewed" && current.filter.observed === true;
+        if (
+          current.discovering ||
+          (current.completeness !== "complete" && !hiddenFilesAreAlreadyViewed)
+        ) {
           respond({
             type: "operation-preview",
             operationId: request.operationId,

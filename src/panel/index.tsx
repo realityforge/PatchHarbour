@@ -61,6 +61,23 @@ function App() {
         setMessage("Open a GitHub pull request’s Files Changed page.");
     }
   };
+  const waitForSnapshot = async (
+    accepts: (value: PageSnapshot) => boolean,
+    attempts = 150,
+  ): Promise<PageSnapshot> => {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      try {
+        const response = await send({ type: "snapshot-request" });
+        if (response.type !== "page-snapshot") continue;
+        setSnapshot(response);
+        if (accepts(response)) return response;
+      } catch {
+        // Content script is reconnecting after GitHub navigation.
+      }
+    }
+    throw new Error("GitHub did not finish preparing the changed files.");
+  };
   useEffect(() => {
     let panelPort: chrome.runtime.Port | undefined;
     let disposed = false;
@@ -136,7 +153,42 @@ function App() {
   ) {
     setBusy(source);
     try {
-      await runOperation(desiredState, generatedOnly, selected);
+      if (!snapshot) return;
+      if (desiredState === "unviewed" && snapshot.filter.observed === true) {
+        setMessage("Temporarily showing viewed files for this action…");
+        try {
+          try {
+            await send({
+              type: "operational-filter-request",
+              desired: false,
+            });
+          } catch {
+            // Navigation can close the message channel; polling is authoritative.
+          }
+          const ready = await waitForSnapshot(
+            (value) =>
+              value.filter.observed === false &&
+              !value.discovering &&
+              value.completeness === "complete",
+          );
+          await runOperation(ready, desiredState, generatedOnly, selected);
+        } finally {
+          try {
+            await send({
+              type: "operational-filter-request",
+              desired: null,
+            });
+          } catch {
+            // Navigation can close the message channel; polling is authoritative.
+          }
+          await waitForSnapshot(
+            (value) => value.filter.observed === value.filter.desired,
+            50,
+          );
+        }
+      } else {
+        await runOperation(snapshot, desiredState, generatedOnly, selected);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -144,17 +196,17 @@ function App() {
     }
   }
   async function runOperation(
+    currentSnapshot: PageSnapshot,
     desiredState: "viewed" | "unviewed",
     generatedOnly: boolean,
     selected: string,
   ) {
-    if (!snapshot) return;
     const id = operationId();
     const preview = (await send({
       type: "preview-request",
       operationId: id,
-      routeKey: snapshot.routeKey,
-      revision: snapshot.revision,
+      routeKey: currentSnapshot.routeKey,
+      revision: currentSnapshot.revision,
       desiredState,
       ...(generatedOnly ? { generatedOnly: true } : { expression: selected }),
     })) as OperationPreview;
@@ -181,8 +233,8 @@ function App() {
       const result = await send({
         type: "execute-request",
         operationId: id,
-        routeKey: snapshot.routeKey,
-        revision: snapshot.revision,
+        routeKey: currentSnapshot.routeKey,
+        revision: currentSnapshot.revision,
       });
       if (result.type !== "operation-progress")
         throw new Error("GitHub returned an unexpected operation response.");
@@ -314,8 +366,10 @@ function App() {
     }
   }
 
-  const domUnavailable =
-    !snapshot || snapshot.discovering || snapshot.completeness !== "complete";
+  const actionsUnavailable =
+    !snapshot ||
+    snapshot.discovering ||
+    (snapshot.completeness !== "complete" && snapshot.filter.observed !== true);
   const discoveredCount = snapshot?.files.length ?? 0;
   const totalCount = snapshot?.totalCount;
   const discoveryRatio = totalCount
@@ -352,9 +406,10 @@ function App() {
       {snapshot &&
         !snapshot.discovering &&
         snapshot.completeness === "partial" && (
-          <p class="error" role="alert">
-            Discovery stopped before GitHub exposed every changed file. Bulk
-            actions remain unavailable.
+          <p class={snapshot.filter.observed ? "muted" : "error"} role="alert">
+            {snapshot.filter.observed
+              ? "Viewed files are hidden. PatchHarbour will temporarily show them when an action needs the full file list."
+              : "Discovery stopped before GitHub exposed every changed file. Bulk actions remain unavailable."}
           </p>
         )}
       <section>
@@ -424,7 +479,7 @@ function App() {
         <div class="actions">
           <button
             class="primary"
-            disabled={domUnavailable || busy !== null}
+            disabled={actionsUnavailable || busy !== null}
             onClick={() =>
               void run("viewed", true, expression, "generated:viewed")
             }
@@ -432,7 +487,7 @@ function App() {
             {busy === "generated:viewed" ? "Marking…" : "Mark viewed"}
           </button>
           <button
-            disabled={domUnavailable || busy !== null}
+            disabled={actionsUnavailable || busy !== null}
             onClick={() =>
               void run("unviewed", true, expression, "generated:unviewed")
             }
@@ -457,13 +512,13 @@ function App() {
         <div class="actions">
           <button
             class="primary"
-            disabled={domUnavailable || !validation.ok || busy !== null}
+            disabled={actionsUnavailable || !validation.ok || busy !== null}
             onClick={() => void run("viewed")}
           >
             {busy === "match:viewed" ? "Marking…" : "Mark viewed"}
           </button>
           <button
-            disabled={domUnavailable || !validation.ok || busy !== null}
+            disabled={actionsUnavailable || !validation.ok || busy !== null}
             onClick={() => void run("unviewed")}
           >
             {busy === "match:unviewed" ? "Marking…" : "Mark unviewed"}
@@ -494,7 +549,7 @@ function App() {
             <button
               title="Mark viewed"
               aria-label={`Mark files matching ${pattern.name} as viewed`}
-              disabled={domUnavailable || busy !== null}
+              disabled={actionsUnavailable || busy !== null}
               onClick={() =>
                 void run(
                   "viewed",
@@ -509,7 +564,7 @@ function App() {
             <button
               title="Mark unviewed"
               aria-label={`Mark files matching ${pattern.name} as unviewed`}
-              disabled={domUnavailable || busy !== null}
+              disabled={actionsUnavailable || busy !== null}
               onClick={() =>
                 void run(
                   "unviewed",

@@ -8,11 +8,13 @@ type UpdatedListener = (
 type MessageListener = (
   message: unknown,
   sender: { tab?: { id?: number } },
+  respond: (response: unknown) => void,
 ) => void;
 
 describe("background side-panel coordination", () => {
   let updated: UpdatedListener;
   let messaged: MessageListener;
+  let removed: (tabId: number) => void;
   const setPanelBehavior = vi.fn(() => Promise.resolve());
   const setOptions = vi.fn(() => Promise.resolve());
   const open = vi.fn(() => Promise.resolve());
@@ -27,6 +29,11 @@ describe("background side-panel coordination", () => {
           onUpdated: {
             addListener: (listener: UpdatedListener) => {
               updated = listener;
+            },
+          },
+          onRemoved: {
+            addListener: (listener: (tabId: number) => void) => {
+              removed = listener;
             },
           },
         },
@@ -63,17 +70,66 @@ describe("background side-panel coordination", () => {
   });
 
   it("opens and reconfigures the native panel for content messages", () => {
-    messaged({ type: "open-panel" }, { tab: { id: 9 } });
+    const respond = vi.fn();
+    messaged({ type: "open-panel" }, { tab: { id: 9 } }, respond);
     expect(open).toHaveBeenCalledWith({ tabId: 9 });
 
-    messaged({ type: "route-state", supported: false }, { tab: { id: 9 } });
+    messaged(
+      { type: "route-state", supported: false },
+      { tab: { id: 9 } },
+      respond,
+    );
     expect(setOptions).toHaveBeenCalledWith({
       tabId: 9,
       enabled: false,
       path: "panel.html",
     });
 
-    messaged({ type: "open-panel" }, {});
+    messaged({ type: "open-panel" }, {}, respond);
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps temporary filter overrides scoped to a tab and route", () => {
+    const respond = vi.fn();
+    messaged(
+      {
+        type: "set-filter-override",
+        routeKey: "acme/widget/pull/3/changes",
+        desired: false,
+      },
+      { tab: { id: 9 } },
+      respond,
+    );
+    expect(respond).toHaveBeenLastCalledWith({
+      type: "filter-override-result",
+      desired: false,
+    });
+
+    messaged(
+      {
+        type: "get-filter-override",
+        routeKey: "acme/widget/pull/3/changes",
+      },
+      { tab: { id: 9 } },
+      respond,
+    );
+    expect(respond).toHaveBeenLastCalledWith({
+      type: "filter-override-result",
+      desired: false,
+    });
+
+    removed(9);
+    messaged(
+      {
+        type: "get-filter-override",
+        routeKey: "acme/widget/pull/3/changes",
+      },
+      { tab: { id: 9 } },
+      respond,
+    );
+    expect(respond).toHaveBeenLastCalledWith({
+      type: "filter-override-result",
+      desired: null,
+    });
   });
 });

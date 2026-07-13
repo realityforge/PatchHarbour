@@ -157,6 +157,61 @@ test("accepts a viewed file disappearing when viewed files are hidden", async ({
   );
 });
 
+test("allows mark viewed from a complete hidden-files sweep", async ({
+  page,
+}) => {
+  await loadContent(page);
+  await page.evaluate(() => {
+    localStorage.setItem("__hideViewed", "true");
+    history.replaceState({}, "", "?show-viewed-files=false");
+    document.querySelector("#diff-docs")?.remove();
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect
+    .poll(async () => {
+      const value = await snapshot(page);
+      return {
+        count: Array.isArray(value.files) ? value.files.length : 0,
+        discovering: value.discovering,
+      };
+    })
+    .toEqual({ count: 3, discovering: false });
+  const state = await snapshot(page);
+  expect(state).toMatchObject({
+    completeness: "partial",
+    totalCount: 4,
+    discovering: false,
+    filter: { desired: true, observed: true },
+  });
+
+  await expect(
+    send(page, {
+      type: "preview-request",
+      operationId: "hidden-mark-viewed",
+      routeKey: state.routeKey,
+      revision: state.revision,
+      desiredState: "viewed",
+      expression: "src/**",
+    }),
+  ).resolves.toMatchObject({
+    type: "operation-preview",
+    changeCount: 2,
+  });
+  await expect(
+    send(page, {
+      type: "preview-request",
+      operationId: "hidden-mark-unviewed",
+      routeKey: state.routeKey,
+      revision: state.revision,
+      desiredState: "unviewed",
+      expression: "src/**",
+    }),
+  ).resolves.toMatchObject({
+    type: "operation-preview",
+    error: "Wait for PatchHarbour to discover every changed file.",
+  });
+});
+
 test("limits generated operations and reports partial and total failures", async ({
   page,
 }) => {
