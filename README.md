@@ -47,7 +47,7 @@ GitHub can virtualize large diffs, so PatchHarbour progressively visits rendered
 
 ## Privacy and permissions
 
-The extension has no analytics, remote service, or GitHub API integration. `sidePanel` opens its interface, `storage` saves preferences and named patterns, and host access is limited to GitHub pull-request Files Changed routes.
+The extension has no analytics, remote service, or GitHub API integration. `sidePanel` opens its interface and `storage` saves preferences and named patterns. PatchHarbour runs on GitHub pull-request pages so it can follow GitHub's client-side navigation, but activates review behavior only on Files Changed routes. See the [privacy policy](PRIVACY.md) and [permission justifications](docs/permissions.md).
 
 ## Known limitations
 

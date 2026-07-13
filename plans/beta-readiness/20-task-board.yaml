@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T09
+current_focus: T10
 approval:
   status: approved
   date: 2026-07-13
@@ -156,18 +156,23 @@ tasks:
 
   - id: T09
     title: Expand browser-logic coverage and per-file gates
-    status: in_progress
+    status: completed
     priority: medium
     depends_on: [T06, T07]
     acceptance_criteria:
       - Extracted central browser logic has meaningful unit coverage
       - Adapter and other central modules cannot hide below global thresholds
     files_touched: [vitest.config.ts, src, tests]
-    evidence: []
+    evidence:
+      - command: npm run test:coverage && npm run format:check && npm run lint && npm run typecheck
+        result: pass
+    commit:
+      hash: 17db97d
+      message: "test: enforce adapter coverage"
 
   - id: T10
     title: Minimize or justify host access and add privacy policy
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T07]
     acceptance_criteria:
@@ -265,3 +270,7 @@ history:
     task: T07
     commit: b0317e1
     note: Covered opener port overlap, tab switching, reconnect, and whitespace navigation.
+  - timestamp: 2026-07-13
+    task: T09
+    commit: 17db97d
+    note: Enforced 85% per-file adapter coverage with meaningful branch tests.
