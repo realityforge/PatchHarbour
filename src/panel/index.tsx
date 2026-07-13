@@ -348,6 +348,14 @@ function App() {
       <div class="operation-status" role="status" aria-live="polite">
         {message}
       </div>
+      {snapshot &&
+        !snapshot.discovering &&
+        snapshot.completeness === "partial" && (
+          <p class="error" role="alert">
+            Discovery stopped before GitHub exposed every changed file. Bulk
+            actions remain unavailable.
+          </p>
+        )}
       <section>
         <div class="section-title">
           <h2>Viewed filter</h2>

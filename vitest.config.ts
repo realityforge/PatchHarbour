@@ -13,6 +13,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "json-summary"],
       include: [
+        "src/content/discovery.ts",
         "src/domain/operation.ts",
         "src/domain/pattern.ts",
         "src/domain/pull-request-route.ts",

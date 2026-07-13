@@ -21,6 +21,7 @@ import {
   setWhitespaceIgnored,
 } from "../github/adapter";
 import { loadHideViewed, saveHideViewed } from "../platform/storage";
+import { sweepVirtualizedFiles } from "./discovery";
 
 let revision = 0;
 let routeKey = "";
@@ -94,22 +95,32 @@ function snapshot(): PageSnapshot {
 
 async function discoverAllFiles(generation: number): Promise<void> {
   discovering = true;
-  const previousScroll = window.scrollY;
-  const regions = [
-    ...document.querySelectorAll<HTMLElement>(
-      '[data-testid="progressive-diffs-list"] [role="region"][id^="diff-"]',
-    ),
-  ];
-  try {
-    for (const region of regions) {
-      if (generation !== initializationGeneration) return;
-      region.scrollIntoView({ block: "center" });
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      for (const file of discoverFiles(document).files)
-        discoveredFiles.set(file.path, file);
+  const collect = () => {
+    for (const file of discoverFiles(document).files) {
+      discoveredFiles.set(file.path, file);
+      if (file.generated) generatedPaths.add(file.path);
     }
+    return discoveredFiles.size;
+  };
+  try {
+    const totalCount = readTotalFileCount(document);
+    await sweepVirtualizedFiles({
+      collect,
+      isComplete: () =>
+        totalCount !== null && discoveredFiles.size >= totalCount,
+      isCurrent: () => generation === initializationGeneration,
+      readScrollHeight: () => document.documentElement.scrollHeight,
+      readViewportHeight: () => window.innerHeight,
+      readScrollY: () => window.scrollY,
+      scrollTo: (top) => window.scrollTo({ top }),
+      settle: () =>
+        new Promise((resolve) =>
+          window.requestAnimationFrame(() =>
+            window.requestAnimationFrame(() => resolve()),
+          ),
+        ),
+    });
   } finally {
-    window.scrollTo({ top: previousScroll });
     discovering = false;
     if (generation === initializationGeneration)
       discoveryFingerprint = fingerprint();

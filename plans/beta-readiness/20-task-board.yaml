@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T03
+current_focus: T04
 approval:
   status: approved
   date: 2026-07-13
@@ -58,7 +58,7 @@ tasks:
 
   - id: T03
     title: Correct discovery completeness and partial-operation safety
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T01]
     acceptance_criteria:
@@ -66,11 +66,16 @@ tasks:
       - Bulk actions are blocked until complete discovery; stalled discovery never mutates a subset
     files_touched:
       [src/github/adapter.ts, src/content/index.ts, src/panel/index.tsx, tests]
-    evidence: []
+    evidence:
+      - command: npm run test:coverage && npm run format:check && npm run lint && npm run typecheck && npm run build && npm run test:e2e
+        result: pass
+    commit:
+      hash: e94d5ad
+      message: "fix(discovery): block incomplete bulk actions"
 
   - id: T04
     title: Implement bounded virtualized discovery
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T03]
     acceptance_criteria:
@@ -211,3 +216,7 @@ history:
     task: T02
     commit: "0711725"
     note: Serialized execution and made cancellation acknowledgement non-terminal.
+  - timestamp: 2026-07-13
+    task: T03
+    commit: e94d5ad
+    note: Corrected accumulated completeness and blocked partial bulk operations.
