@@ -57,9 +57,35 @@ function App() {
     }
   };
   useEffect(() => {
+    let panelPort: chrome.runtime.Port | undefined;
+    let disposed = false;
+    const connectTab = (tabId: number) => {
+      const previous = panelPort;
+      panelPort = undefined;
+      previous?.disconnect();
+      if (disposed) return;
+      const port = chrome.tabs.connect(tabId, { name: "patchharbour-panel" });
+      panelPort = port;
+      port.onDisconnect.addListener(() => {
+        if (panelPort !== port) return;
+        panelPort = undefined;
+      });
+    };
+    const connectActiveTab = async () => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      if (!disposed && tab?.id !== undefined) connectTab(tab.id);
+    };
+    const activated = ({ tabId }: chrome.tabs.TabActiveInfo) =>
+      connectTab(tabId);
+    chrome.tabs.onActivated.addListener(activated);
+    void connectActiveTab();
     void refresh();
     const reconnectTimer = window.setInterval(() => {
       void refresh(true);
+      if (!panelPort) void connectActiveTab();
     }, 1_500);
     void loadPatterns()
       .then((value) => setPatterns(value.patterns))
@@ -87,6 +113,9 @@ function App() {
     };
     chrome.runtime.onMessage.addListener(runtime);
     return () => {
+      disposed = true;
+      chrome.tabs.onActivated.removeListener(activated);
+      panelPort?.disconnect();
       chrome.storage.onChanged.removeListener(listener);
       chrome.runtime.onMessage.removeListener(runtime);
       clearInterval(reconnectTimer);

@@ -59,6 +59,14 @@ test("renders the built panel against a content-script contract", async () => {
         chrome: {
           tabs: {
             query: () => Promise.resolve([{ id: 1 }]),
+            connect: () => ({
+              disconnect: () => undefined,
+              onDisconnect: { addListener: () => undefined },
+            }),
+            onActivated: {
+              addListener: () => undefined,
+              removeListener: () => undefined,
+            },
             sendMessage: (
               _id: number,
               request: { type: string; desired?: boolean },

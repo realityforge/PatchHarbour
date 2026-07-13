@@ -36,6 +36,7 @@ const discoveredFiles = new Map<string, DiscoveredFile>();
 let discovering = false;
 let initializationGeneration = 0;
 let discoveryPromise: Promise<void> | null = null;
+let panelConnections = 0;
 
 void chrome.storage.local
   .get(null)
@@ -136,7 +137,13 @@ function installOpener(): void {
       button.remove();
     }
   });
+  button.hidden = panelConnections > 0;
   document.body.append(button);
+}
+
+function updateOpenerVisibility(): void {
+  const opener = document.getElementById("patchharbour-open");
+  if (opener) opener.hidden = panelConnections > 0;
 }
 
 async function initialize(generation: number): Promise<void> {
@@ -371,6 +378,16 @@ chrome.runtime.onMessage.addListener(
     return true;
   },
 );
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "patchharbour-panel") return;
+  panelConnections += 1;
+  updateOpenerVisibility();
+  port.onDisconnect.addListener(() => {
+    panelConnections = Math.max(0, panelConnections - 1);
+    updateOpenerVisibility();
+  });
+});
 
 const initializeForNavigation = () => {
   const generation = ++initializationGeneration;
