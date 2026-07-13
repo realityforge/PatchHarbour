@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 
@@ -54,7 +55,7 @@ test("renders the built panel against a content-script contract", async () => {
         revision: 1,
         completeness: "complete",
         files: [{ path: "src/example.ts", viewed: false, generated: false }],
-        totalCount: 43,
+        totalCount: 1,
         discovering: false,
         whitespaceIgnored: false,
         filter: { desired: false, observed: false, status: "ready" },
@@ -150,13 +151,21 @@ test("renders the built panel against a content-script contract", async () => {
     await expect(
       page.getByRole("heading", { name: "PatchHarbour" }),
     ).toBeVisible();
-    await expect(page.getByText("1/43 files discovered")).toBeVisible();
+    await expect(page.getByText("1/1 files discovered")).toBeVisible();
     await expect(
       page.getByText("Actions affect discovered files only."),
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Mark viewed" }).first(),
     ).toBeEnabled();
+    if (process.env.PATCHHARBOUR_CAPTURE_STORE_ASSETS === "1") {
+      const assetDirectory = resolve(import.meta.dirname, "../../store-assets");
+      await mkdir(assetDirectory, { recursive: true });
+      await page.setViewportSize({ width: 640, height: 400 });
+      await page.screenshot({
+        path: resolve(assetDirectory, "panel-overview-640x400.png"),
+      });
+    }
     await expect
       .poll(() =>
         page.evaluate(

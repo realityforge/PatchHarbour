@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T12
+current_focus: T13
 approval:
   status: approved
   date: 2026-07-13
@@ -213,18 +213,23 @@ tasks:
 
   - id: T12
     title: Add safe tag-driven release automation
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T11]
     acceptance_criteria:
       - An explicitly pushed version tag runs all gates and creates a draft GitHub release with ZIP plus SHA-256
       - Workflow cannot publish to Chrome Web Store
     files_touched: [.github/workflows, docs]
-    evidence: []
+    evidence:
+      - command: node scripts/validate-release-tag.mjs v0.1.0 and workflow YAML parse
+        result: pass
+    commit:
+      hash: ec54659
+      message: "ci: prepare draft tagged releases"
 
   - id: T13
     title: Complete beta lifecycle and store collateral
-    status: pending
+    status: in_progress
     priority: medium
     depends_on: [T09, T10, T11]
     acceptance_criteria:
@@ -292,3 +297,7 @@ history:
     task: T11
     commit: 8f2a93d
     note: Added deterministic store ZIP, checksum, version mapping, and package validation.
+  - timestamp: 2026-07-13
+    task: T12
+    commit: ec54659
+    note: Added a tag-gated, draft-only GitHub release workflow with full browser gates.

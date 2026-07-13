@@ -24,6 +24,9 @@ npm run build
 
 Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the generated `dist` directory. Visit a URL shaped like `https://github.com/owner/repository/pull/123/changes`.
 
+Beta archive installation, updating, rollback, data deletion, and support are
+documented in the [beta guide](docs/beta.md).
+
 ## Development
 
 ```sh
