@@ -43,6 +43,7 @@ function App() {
     completed: number;
     total: number;
   } | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const validation = useMemo(
     () => compilePathPattern(expression),
     [expression],
@@ -174,6 +175,7 @@ function App() {
     )
       return;
     setProgress({ id, completed: 0, total: preview.changeCount });
+    setCancelling(false);
     try {
       const result = await send({
         type: "execute-request",
@@ -189,6 +191,7 @@ function App() {
           : `Changed ${String(result.completed - (result.failures?.length ?? 0))} files${result.failures?.length ? `; ${String(result.failures.length)} failed` : ""}.`,
       );
     } finally {
+      setCancelling(false);
       setProgress(null);
       await refresh(true);
     }
@@ -543,11 +546,21 @@ function App() {
           </div>
           <progress value={progress.completed} max={progress.total} />
           <button
-            onClick={() =>
-              void send({ type: "cancel-request", operationId: progress.id })
-            }
+            disabled={cancelling}
+            onClick={() => {
+              setCancelling(true);
+              void send({
+                type: "cancel-request",
+                operationId: progress.id,
+              }).catch((error: unknown) => {
+                setCancelling(false);
+                setMessage(
+                  error instanceof Error ? error.message : String(error),
+                );
+              });
+            }}
           >
-            Cancel
+            {cancelling ? "Cancelling…" : "Cancel"}
           </button>
         </div>
       )}

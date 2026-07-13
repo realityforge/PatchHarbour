@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T01
+current_focus: T02
 approval:
   status: approved
   date: 2026-07-13
@@ -17,7 +17,7 @@ approval:
 tasks:
   - id: T01
     title: Add typed errors and visible operation status
-    status: in_progress
+    status: completed
     priority: high
     depends_on: []
     acceptance_criteria:
@@ -32,11 +32,16 @@ tasks:
         src/panel/styles.css,
         tests,
       ]
-    evidence: []
+    evidence:
+      - command: npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:e2e
+        result: pass
+    commit:
+      hash: 1fa82fc
+      message: "fix(panel): surface typed operation failures"
 
   - id: T02
     title: Serialize operations and make cancellation authoritative
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T01]
     acceptance_criteria:
@@ -192,4 +197,8 @@ tasks:
     files_touched: [plans/beta-readiness]
     evidence: []
 
-history: []
+history:
+  - timestamp: 2026-07-13
+    task: T01
+    commit: 1fa82fc
+    note: Added request-correlated errors and accessible operation feedback.

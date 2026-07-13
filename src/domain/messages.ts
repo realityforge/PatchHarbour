@@ -41,6 +41,11 @@ export interface CancelRequest {
   readonly type: "cancel-request";
   readonly operationId: string;
 }
+export interface CancelResult {
+  readonly type: "cancel-result";
+  readonly operationId: string;
+  readonly accepted: boolean;
+}
 
 export type PanelRequest = PreviewRequest | ExecuteRequest | CancelRequest;
 
@@ -85,6 +90,7 @@ export type ContentResponse =
   | PageSnapshot
   | OperationPreview
   | OperationProgress
+  | CancelResult
   | RequestError
   | {
       readonly type: "filter-result";

@@ -250,18 +250,27 @@ chrome.runtime.onMessage.addListener(
         return;
       }
       if (request.type === "cancel-request") {
-        cancelled.add(request.operationId);
+        const accepted = executing && plan?.operationId === request.operationId;
+        if (accepted) cancelled.add(request.operationId);
         respond({
-          type: "operation-progress",
+          type: "cancel-result",
           operationId: request.operationId,
-          completed: 0,
-          total: plan?.mutations.length ?? 0,
-          done: true,
-          cancelled: true,
+          accepted,
         });
         return;
       }
       if (request.type === "preview-request") {
+        if (executing) {
+          respond({
+            type: "operation-preview",
+            operationId: request.operationId,
+            changeCount: 0,
+            skippedCount: 0,
+            requiresConfirmation: false,
+            error: "Another bulk operation is already running.",
+          });
+          return;
+        }
         const current = snapshot();
         if (request.routeKey !== current.routeKey) {
           respond({
@@ -309,6 +318,17 @@ chrome.runtime.onMessage.addListener(
       }
       if (request.type === "execute-request") {
         const current = snapshot();
+        if (executing) {
+          respond({
+            type: "operation-progress",
+            operationId: request.operationId,
+            completed: 0,
+            total: 0,
+            done: true,
+            failures: ["Another bulk operation is already running."],
+          });
+          return;
+        }
         if (
           !plan ||
           plan.operationId !== request.operationId ||
@@ -327,36 +347,43 @@ chrome.runtime.onMessage.addListener(
         const executionPlan = plan;
         const failures: string[] = [];
         let completed = 0;
+        let invalidated = false;
         executing = true;
-        for (const mutation of executionPlan.mutations) {
-          if (
-            cancelled.has(executionPlan.operationId) ||
-            !isPlanCurrent(executionPlan, snapshot())
-          )
-            break;
-          try {
-            await setFileViewed(document, mutation.path, mutation.desiredState);
-          } catch (error) {
-            failures.push(
-              error instanceof Error ? error.message : String(error),
-            );
+        try {
+          for (const mutation of executionPlan.mutations) {
+            if (cancelled.has(executionPlan.operationId)) break;
+            if (!isPlanCurrent(executionPlan, snapshot())) {
+              invalidated = true;
+              break;
+            }
+            try {
+              await setFileViewed(
+                document,
+                mutation.path,
+                mutation.desiredState,
+              );
+            } catch (error) {
+              failures.push(
+                error instanceof Error ? error.message : String(error),
+              );
+            }
+            completed += 1;
+            void chrome.runtime.sendMessage({
+              type: "operation-progress",
+              operationId: executionPlan.operationId,
+              completed,
+              total: executionPlan.mutations.length,
+              path: mutation.path,
+              done: false,
+            } satisfies ContentResponse);
           }
-          completed += 1;
-          void chrome.runtime.sendMessage({
-            type: "operation-progress",
-            operationId: executionPlan.operationId,
-            completed,
-            total: executionPlan.mutations.length,
-            path: mutation.path,
-            done: false,
-          } satisfies ContentResponse);
+        } finally {
+          executing = false;
+          discoveryFingerprint = fingerprint();
+          revision += 1;
         }
         const wasCancelled =
-          cancelled.delete(executionPlan.operationId) ||
-          !isPlanCurrent(executionPlan, snapshot());
-        executing = false;
-        discoveryFingerprint = fingerprint();
-        revision += 1;
+          cancelled.delete(executionPlan.operationId) || invalidated;
         respond({
           type: "operation-progress",
           operationId: executionPlan.operationId,
