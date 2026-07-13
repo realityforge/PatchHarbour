@@ -33,10 +33,6 @@ let generatedPaths = new Set<string>();
 const discoveredFiles = new Map<string, DiscoveredFile>();
 let discovering = false;
 
-function generatedCacheKey(): string {
-  return `generated-files:${routeKey}`;
-}
-
 function fingerprint(): string {
   const discovery = discoverFiles(document);
   return JSON.stringify([
@@ -47,18 +43,10 @@ function fingerprint(): string {
 
 function snapshot(): PageSnapshot {
   const discovery = discoverFiles(document);
-  let cacheChanged = false;
   for (const file of discovery.files) {
     discoveredFiles.set(file.path, file);
-    if (file.generated && !generatedPaths.has(file.path)) {
-      generatedPaths.add(file.path);
-      cacheChanged = true;
-    }
+    if (file.generated) generatedPaths.add(file.path);
   }
-  if (cacheChanged)
-    void chrome.storage.local.set({
-      [generatedCacheKey()]: [...generatedPaths],
-    });
   return {
     type: "page-snapshot",
     routeKey,
@@ -148,13 +136,7 @@ async function initialize(): Promise<void> {
   if (route.key !== routeKey) {
     routeKey = route.key;
     discoveredFiles.clear();
-    const cached = await chrome.storage.local.get(generatedCacheKey());
-    const cachedPaths: unknown = cached[generatedCacheKey()] as unknown;
-    generatedPaths = new Set(
-      Array.isArray(cachedPaths)
-        ? cachedPaths.filter((path): path is string => typeof path === "string")
-        : [],
-    );
+    generatedPaths = new Set();
     revision += 1;
     plan = null;
   }

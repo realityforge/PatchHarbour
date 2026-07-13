@@ -9,7 +9,7 @@ PatchHarbour is a privacy-first Chrome side-panel extension for bulk-managing Gi
 - Save named patterns through Chrome profile sync.
 - Mark matching or GitHub-identified generated files viewed or unviewed.
 - Preview deterministic changes, skip correct states, confirm large operations, show progress, and cancel between files.
-- Eagerly discover progressive diff regions, report discovered/total progress, and preserve generated-file identity per PR.
+- Eagerly discover progressive diff regions, report discovered/total progress, and preserve generated-file identity while reviewing a PR.
 
 Chrome requires a user gesture to open an extension side panel. PatchHarbour becomes available automatically on Files Changed pages and opens from its toolbar icon or the injected **Open PatchHarbour** button.
 
@@ -53,7 +53,7 @@ The extension has no analytics, remote service, or GitHub API integration. `side
 
 - PatchHarbour depends on GitHub's rendered Files Changed interface. GitHub UI changes can temporarily prevent discovery or Viewed-state updates.
 - GitHub virtualizes large diffs. Check the discovered/total counter before running a bulk action; an incomplete count means undiscovered files will not be changed.
-- Generated-file actions use GitHub's displayed metadata and may not include generated files that GitHub has not rendered.
+- Generated-file actions use GitHub's displayed metadata and may not include generated files that GitHub has not rendered. Generated-file identity is rediscovered after a page reload.
 - PatchHarbour supports GitHub.com in Chrome 116 or newer; GitHub Enterprise Server and other browsers are not currently supported.
 
 ## Testing real pull requests
