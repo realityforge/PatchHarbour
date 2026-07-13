@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sanitized pull request changes</title>
+  </head>
+  <body>
+    <nav>
+      <a role="tab" aria-selected="true">Files changed (4)</a>
+    </nav>
+    <main data-testid="progressive-diffs-list">
+      <section role="region" id="diff-source" aria-labelledby="source-title">
+        <h2 id="source-title">
+          <a href="#diff-source" title="src/app.ts">src/app.ts</a>
+        </h2>
+        <button aria-label="Not Viewed" type="button">Viewed</button>
+      </section>
+      <section
+        role="region"
+        id="diff-generated"
+        aria-labelledby="generated-title"
+      >
+        <h2 id="generated-title">
+          <a href="#diff-generated" title="dist/app.js">dist/app.js</a>
+        </h2>
+        <span class="Label">Generated</span>
+        <button aria-label="Not Viewed" type="button">Viewed</button>
+      </section>
+      <section role="region" id="diff-docs" aria-labelledby="docs-title">
+        <h2 id="docs-title">
+          <a href="#diff-docs" title="docs/guide.md">docs/guide.md</a>
+        </h2>
+        <button aria-label="Viewed" type="button">Viewed</button>
+      </section>
+      <section role="region" id="diff-test" aria-labelledby="test-title">
+        <h2 id="test-title">
+          <a href="#diff-test" title="src/app.test.ts">src/app.test.ts</a>
+        </h2>
+        <button aria-label="Not Viewed" type="button">Viewed</button>
+      </section>
+    </main>
+    <script>
+      for (const button of document.querySelectorAll(
+        'button[aria-label="Viewed"], button[aria-label="Not Viewed"]',
+      )) {
+        button.addEventListener("click", () => {
+          button.setAttribute(
+            "aria-label",
+            button.getAttribute("aria-label") === "Viewed"
+              ? "Not Viewed"
+              : "Viewed",
+          );
+        });
+      }
+    </script>
+  </body>
+</html>

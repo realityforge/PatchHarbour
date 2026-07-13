@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T08
+current_focus: T06
 approval:
   status: approved
   date: 2026-07-13
@@ -108,7 +108,7 @@ tasks:
 
   - id: T06
     title: Add realistic core workflow integration coverage
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T02, T05, T08]
     acceptance_criteria:
@@ -130,14 +130,19 @@ tasks:
 
   - id: T08
     title: Scope generated identity to the current PR revision
-    status: in_progress
+    status: completed
     priority: medium
     depends_on: [T04]
     acceptance_criteria:
       - Generated identity is rebuilt when the reviewed revision changes
       - No repository path metadata persists beyond the page session
     files_touched: [src/content, src/github, tests]
-    evidence: []
+    evidence:
+      - command: npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:e2e
+        result: pass
+    commit:
+      hash: 939dfe9
+      message: "fix(discovery): reset generated identity per epoch"
 
   - id: T09
     title: Expand browser-logic coverage and per-file gates
@@ -238,3 +243,7 @@ history:
     task: T05
     commit: d1a6604
     note: Mounted and path-verified virtualized targets before mutation.
+  - timestamp: 2026-07-13
+    task: T08
+    commit: 939dfe9
+    note: Reset generated-file identity and plans for every review epoch.
