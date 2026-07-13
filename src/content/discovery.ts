@@ -13,6 +13,7 @@ export interface DiscoverySweepOptions {
   readonly now?: () => number;
   readonly maxDurationMs?: number;
   readonly maxStalledPasses?: number;
+  readonly restoreScroll?: boolean;
 }
 
 export type DiscoverySweepResult =
@@ -30,6 +31,7 @@ export async function sweepVirtualizedFiles({
   now = Date.now,
   maxDurationMs = DISCOVERY_MAX_DURATION_MS,
   maxStalledPasses = DISCOVERY_MAX_STALLED_PASSES,
+  restoreScroll = true,
 }: DiscoverySweepOptions): Promise<DiscoverySweepResult> {
   const originalScrollY = readScrollY();
   const deadline = now() + maxDurationMs;
@@ -61,6 +63,6 @@ export async function sweepVirtualizedFiles({
     }
     return isCurrent() ? "timed-out" : "aborted";
   } finally {
-    scrollTo(originalScrollY);
+    if (restoreScroll) scrollTo(originalScrollY);
   }
 }

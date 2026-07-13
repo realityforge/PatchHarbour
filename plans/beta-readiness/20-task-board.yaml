@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T04
+current_focus: T05
 approval:
   status: approved
   date: 2026-07-13
@@ -75,7 +75,7 @@ tasks:
 
   - id: T04
     title: Implement bounded virtualized discovery
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T03]
     acceptance_criteria:
@@ -83,11 +83,16 @@ tasks:
       - Scroll position is restored and progress remains honest
       - A bounded stall produces a visible incomplete-discovery result
     files_touched: [src/content, src/github, tests/fixtures]
-    evidence: []
+    evidence:
+      - command: npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:e2e
+        result: pass
+    commit:
+      hash: ee4abfb
+      message: "fix(discovery): converge across virtualized files"
 
   - id: T05
     title: Mount and verify virtualized files before mutation
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T04]
     acceptance_criteria:
@@ -220,3 +225,7 @@ history:
     task: T03
     commit: e94d5ad
     note: Corrected accumulated completeness and blocked partial bulk operations.
+  - timestamp: 2026-07-13
+    task: T04
+    commit: ee4abfb
+    note: Added bounded virtualized discovery with scroll restoration and stall reporting.

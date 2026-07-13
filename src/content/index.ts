@@ -13,6 +13,7 @@ import { compilePathPattern } from "../domain/pattern";
 import { parsePullRequestRoute } from "../domain/pull-request-route";
 import {
   discoverFiles,
+  findViewedControl,
   readTotalFileCount,
   readHideViewed,
   readWhitespaceIgnored,
@@ -38,6 +39,35 @@ let discovering = false;
 let initializationGeneration = 0;
 let discoveryPromise: Promise<void> | null = null;
 let panelConnections = 0;
+
+async function mountViewedFile(
+  path: string,
+  generation: number,
+): Promise<void> {
+  if (findViewedControl(document, path)) return;
+  let mounted = false;
+  const result = await sweepVirtualizedFiles({
+    collect: () => {
+      mounted = findViewedControl(document, path) !== null;
+      return mounted ? 1 : 0;
+    },
+    isComplete: () => mounted,
+    isCurrent: () => generation === initializationGeneration,
+    readScrollHeight: () => document.documentElement.scrollHeight,
+    readViewportHeight: () => window.innerHeight,
+    readScrollY: () => window.scrollY,
+    scrollTo: (top) => window.scrollTo({ top }),
+    settle: () =>
+      new Promise((resolve) =>
+        window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(() => resolve()),
+        ),
+      ),
+    restoreScroll: false,
+  });
+  if (result !== "complete" || !findViewedControl(document, path))
+    throw new Error(`GitHub did not render the Viewed control for ${path}`);
+}
 
 void chrome.storage.local
   .get(null)
@@ -380,6 +410,7 @@ chrome.runtime.onMessage.addListener(
         const failures: string[] = [];
         let completed = 0;
         let invalidated = false;
+        const previousScroll = window.scrollY;
         executing = true;
         try {
           for (const mutation of executionPlan.mutations) {
@@ -389,6 +420,7 @@ chrome.runtime.onMessage.addListener(
               break;
             }
             try {
+              await mountViewedFile(mutation.path, initializationGeneration);
               await setFileViewed(
                 document,
                 mutation.path,
@@ -410,6 +442,7 @@ chrome.runtime.onMessage.addListener(
             } satisfies ContentResponse);
           }
         } finally {
+          window.scrollTo({ top: previousScroll });
           executing = false;
           discoveryFingerprint = fingerprint();
           revision += 1;

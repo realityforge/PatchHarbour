@@ -71,4 +71,24 @@ describe("virtualized file discovery", () => {
     ).resolves.toBe("aborted");
     expect(top).toBe(80);
   });
+
+  it("can leave a mounted target in view for an immediate mutation", async () => {
+    let top = 30;
+    await expect(
+      sweepVirtualizedFiles({
+        collect: () => (top === 100 ? 1 : 0),
+        isComplete: () => top === 100,
+        isCurrent: () => true,
+        readScrollHeight: () => 200,
+        readViewportHeight: () => 100,
+        readScrollY: () => top,
+        scrollTo: (value) => {
+          top = value;
+        },
+        settle: () => Promise.resolve(),
+        restoreScroll: false,
+      }),
+    ).resolves.toBe("complete");
+    expect(top).toBe(100);
+  });
 });
