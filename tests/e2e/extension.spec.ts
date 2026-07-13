@@ -148,6 +148,29 @@ test("renders the built panel against a content-script contract", async () => {
           for (const listener of panelDisconnectListeners.at(-1) ?? [])
             listener();
         },
+        __phSetDiscoveryInProgress: () => {
+          snapshot = {
+            ...snapshot,
+            files: Array.from({ length: 20 }, (_, index) => ({
+              path: `src/file-${String(index + 1)}.ts`,
+              viewed: false,
+              generated: false,
+            })),
+            totalCount: 43,
+            discovering: true,
+          };
+        },
+        __phSetDiscoveryComplete: () => {
+          snapshot = {
+            ...snapshot,
+            files: [
+              { path: "src/example.ts", viewed: false, generated: false },
+              { path: "dist/example.js", viewed: false, generated: true },
+            ],
+            totalCount: 2,
+            discovering: false,
+          };
+        },
       });
     });
     await page.goto(`http://127.0.0.1:${String(address.port)}/panel.html`);
@@ -165,19 +188,28 @@ test("renders the built panel against a content-script contract", async () => {
       const assetDirectory = resolve(import.meta.dirname, "../../store-assets");
       await mkdir(assetDirectory, { recursive: true });
       await page.setViewportSize({ width: 640, height: 400 });
-      await page
-        .locator(".discovery-status span")
-        .first()
-        .evaluate((element) => {
-          element.textContent = "20/43 files discovered";
-        });
-      await page.locator(".discovery-pie").evaluate((element) => {
-        element.classList.remove("complete");
-        element.setAttribute("style", "--discovery-angle: 167deg");
-      });
+      await page.evaluate(() =>
+        (
+          globalThis as typeof globalThis & {
+            __phSetDiscoveryInProgress: () => void;
+          }
+        ).__phSetDiscoveryInProgress(),
+      );
+      await expect(page.getByText("20/43 files discovered")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Mark viewed" }).first(),
+      ).toBeDisabled();
       await page.screenshot({
         path: resolve(assetDirectory, "discovery-progress-640x400.png"),
       });
+      await page.evaluate(() =>
+        (
+          globalThis as typeof globalThis & {
+            __phSetDiscoveryComplete: () => void;
+          }
+        ).__phSetDiscoveryComplete(),
+      );
+      await expect(page.getByText("2/2 files discovered")).toBeVisible();
       await page
         .getByRole("heading", { name: "Generated files" })
         .evaluate((element) => element.closest("section")?.scrollIntoView());
