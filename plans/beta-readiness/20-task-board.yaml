@@ -250,7 +250,7 @@ tasks:
 
   - id: T14
     title: Final review, gates, and plan cleanup
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T08, T09, T12, T13]
     acceptance_criteria:
@@ -259,7 +259,15 @@ tasks:
       - A user-authorized signed-in regression records restored state for one small and one virtualized PR
       - Plan tree is removed in a deletion-only commit
     files_touched: [plans/beta-readiness]
-    evidence: []
+    evidence:
+      - command: npm run check && npm run test:release && npm run test:e2e
+        result: pass; 34 unit tests, coverage gates, zero high-severity audit findings, 2 release tests, and 8 browser E2E tests
+      - command: CHROME_EXECUTABLE_PATH=<Playwright Chrome for Testing> npm run test:chrome-extension && npm run build:store
+        result: pass; packaged MV3 extension loaded and deterministic store artifact validated
+      - command: signed-in Chrome regression on stocksoftware/rose PRs 5598, 5584, and 5064
+        result: large PR stalled honestly at 96/102 with mutation blocked; 44-file and 3-file PRs completed discovery; exact-path viewed mutations succeeded and all GitHub state, URL filters, and the **/* pattern were restored
+      - command: independent full implementation alignment review through 5e7fc0a
+        result: no code-alignment blockers; final procedural finding closed by recording gates and the deletion-only cleanup commit
 
 history:
   - timestamp: 2026-07-13
@@ -318,6 +326,10 @@ history:
     task: T08
     commit: 25fa212
     note: Proved exact-path mutation across replaced DOM regions and rebuilt generated identity after same-route revisions.
+  - timestamp: 2026-07-13
+    task: T14
+    commit: not_required
+    note: Completed independent review, full automated gates, signed-in regressions with restored state, and prepared deletion-only plan cleanup.
   - timestamp: 2026-07-13
     task: T13
     commit: ef6cb09
