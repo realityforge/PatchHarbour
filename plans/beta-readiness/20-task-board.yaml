@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T13
+current_focus: T14
 approval:
   status: approved
   date: 2026-07-13
@@ -150,9 +150,11 @@ tasks:
     evidence:
       - command: npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:e2e
         result: pass
+      - command: playwright test tests/e2e/core-workflow.spec.ts
+        result: pass; 7 tests including real DOM virtualization and same-route generated identity reset
     commit:
-      hash: 939dfe9
-      message: "fix(discovery): reset generated identity per epoch"
+      hash: 25fa212
+      message: "fix(discovery): rebuild same-route review state"
 
   - id: T09
     title: Expand browser-logic coverage and per-file gates
@@ -229,7 +231,7 @@ tasks:
 
   - id: T13
     title: Complete beta lifecycle and store collateral
-    status: in_progress
+    status: completed
     priority: medium
     depends_on: [T09, T10, T11]
     acceptance_criteria:
@@ -237,11 +239,18 @@ tasks:
       - Store description, permission justifications, screenshots, and contact details satisfy issue #1
       - Current official screenshot dimensions and listing requirements are recorded with evidence
     files_touched: [README.md, docs, store-assets]
-    evidence: []
+    evidence:
+      - command: PATCHHARBOUR_CAPTURE_STORE_ASSETS=1 playwright test tests/e2e/extension.spec.ts
+        result: pass; generated three 640x400 screenshots and one 440x280 promotional tile
+      - command: gh issue view 1 --repo realityforge/PatchHarbour
+        result: closed; all acceptance checkboxes completed
+    commit:
+      hash: ef6cb09
+      message: "docs: complete beta store collateral"
 
   - id: T14
     title: Final review, gates, and plan cleanup
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T08, T09, T12, T13]
     acceptance_criteria:
@@ -301,3 +310,15 @@ history:
     task: T12
     commit: ec54659
     note: Added a tag-gated, draft-only GitHub release workflow with full browser gates.
+  - timestamp: 2026-07-13
+    task: T13
+    commit: f325a5c
+    note: Added beta lifecycle docs, store listing copy, requirements, and screenshot.
+  - timestamp: 2026-07-13
+    task: T08
+    commit: 25fa212
+    note: Proved exact-path mutation across replaced DOM regions and rebuilt generated identity after same-route revisions.
+  - timestamp: 2026-07-13
+    task: T13
+    commit: ef6cb09
+    note: Completed issue #1 with store-sized UI screenshots and promotional artwork.
