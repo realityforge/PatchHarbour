@@ -47,6 +47,7 @@ test("renders the built panel against a content-script contract", async () => {
       ) => void)[] = [];
       const panelConnections: { tabId: number; disconnected: boolean }[] = [];
       const panelDisconnectListeners: (() => void)[][] = [];
+      let runtimeLastErrorReads = 0;
       let activatedListener: ((info: { tabId: number }) => void) | undefined;
       let activeTabId = 1;
       let snapshot = {
@@ -63,6 +64,18 @@ test("renders the built panel against a content-script contract", async () => {
         whitespaceIgnored: false,
         filter: { desired: false, observed: false, status: "ready" },
       };
+      const runtime = {
+        onMessage: {
+          addListener: () => undefined,
+          removeListener: () => undefined,
+        },
+      };
+      Object.defineProperty(runtime, "lastError", {
+        get: () => {
+          runtimeLastErrorReads += 1;
+          return undefined;
+        },
+      });
       Object.assign(globalThis, {
         chrome: {
           tabs: {
@@ -132,12 +145,7 @@ test("renders the built panel against a content-script contract", async () => {
               },
             },
           },
-          runtime: {
-            onMessage: {
-              addListener: () => undefined,
-              removeListener: () => undefined,
-            },
-          },
+          runtime,
         },
         __phPanelConnections: panelConnections,
         __phActivateTab: (tabId: number) => {
@@ -148,6 +156,7 @@ test("renders the built panel against a content-script contract", async () => {
           for (const listener of panelDisconnectListeners.at(-1) ?? [])
             listener();
         },
+        __phRuntimeLastErrorReads: () => runtimeLastErrorReads,
         __phSetDiscoveryInProgress: () => {
           snapshot = {
             ...snapshot,
@@ -285,6 +294,17 @@ test("renders the built panel against a content-script contract", async () => {
         }
       ).__phDisconnectLastPanel(),
     );
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (
+            globalThis as typeof globalThis & {
+              __phRuntimeLastErrorReads: () => number;
+            }
+          ).__phRuntimeLastErrorReads(),
+        ),
+      )
+      .toBe(1);
     await expect
       .poll(
         () =>

@@ -72,6 +72,7 @@ function App() {
       const port = chrome.tabs.connect(tabId, { name: "patchharbour-panel" });
       panelPort = port;
       port.onDisconnect.addListener(() => {
+        void chrome.runtime.lastError;
         if (panelPort !== port) return;
         panelPort = undefined;
       });
