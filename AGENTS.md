@@ -4,6 +4,9 @@
 
 - All changes must land through pull requests; do not push changes directly to
   the default branch.
+- Add one concise line under `CHANGELOG.md`'s Unreleased section for every
+  user-facing change. Release preparation moves those lines into the release
+  entry and leaves Unreleased empty.
 
 ## Non-Negotiable CI Parity
 

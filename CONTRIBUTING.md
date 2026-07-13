@@ -15,7 +15,7 @@ Participation in this project comes under the [Contributor Covenant Code of Cond
   and describing how it will be implemented. This gives a chance for review to happen early, and ensures
   no wasted effort occurs.
 - All submissions, will require review before being merged.
-- Finally - *Thanks* for considering submitting code to the project!
+- Finally - _Thanks_ for considering submitting code to the project!
 
 ## Formatting
 
@@ -27,17 +27,17 @@ When submitting pull requests, make sure to do the following:
 
 ## How to speed the merging of pull requests
 
-* Describe your changes in the CHANGELOG.md (if present).
-* Give yourself some credit in the appropriate place (usually the CHANGELOG.md).
-* Make commits of logical units.
-* Ensure your commit messages help others understand what you are doing and why.
-* Check for unnecessary whitespace with `git diff --check` before committing.
-* Maintain the same code style.
-* Maintain the same level of test coverage or improve it.
+- Describe your changes in the CHANGELOG.md (if present).
+- Give yourself some credit in the appropriate place (usually the CHANGELOG.md).
+- Make commits of logical units.
+- Ensure your commit messages help others understand what you are doing and why.
+- Check for unnecessary whitespace with `git diff --check` before committing.
+- Maintain the same code style.
+- Maintain the same level of test coverage or improve it.
 
 ## Additional Resources
 
-* [General GitHub documentation](http://help.github.com/)
-* [How to write a good Git Commit message](https://chris.beams.io/posts/git-commit/) -
+- [General GitHub documentation](http://help.github.com/)
+- [How to write a good Git Commit message](https://chris.beams.io/posts/git-commit/) -
   Great way to make sure your Pull Requests get accepted.
-* [An Open Source Etiquette Guidebook](https://css-tricks.com/open-source-etiquette-guidebook/#article-header-id-1)
+- [An Open Source Etiquette Guidebook](https://css-tricks.com/open-source-etiquette-guidebook/#article-header-id-1)

@@ -49,6 +49,13 @@ GitHub can virtualize large diffs, so PatchHarbour progressively visits rendered
 
 The extension has no analytics, remote service, or GitHub API integration. `sidePanel` opens its interface, `storage` saves preferences and named patterns, and host access is limited to GitHub pull-request Files Changed routes.
 
+## Known limitations
+
+- PatchHarbour depends on GitHub's rendered Files Changed interface. GitHub UI changes can temporarily prevent discovery or Viewed-state updates.
+- GitHub virtualizes large diffs. Check the discovered/total counter before running a bulk action; an incomplete count means undiscovered files will not be changed.
+- Generated-file actions use GitHub's displayed metadata and may not include generated files that GitHub has not rendered.
+- PatchHarbour supports GitHub.com in Chrome 116 or newer; GitHub Enterprise Server and other browsers are not currently supported.
+
 ## Testing real pull requests
 
 Viewed state belongs to the signed-in GitHub account. Before a manual mutation test, record a small file set and its initial state, perform deterministic actions, then restore and re-read every state.
