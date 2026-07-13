@@ -221,13 +221,11 @@ async function initialize(generation: number): Promise<void> {
   void chrome.runtime
     .sendMessage({ type: "route-state", supported: true })
     .catch(() => undefined);
-  if (route.key !== routeKey) {
-    routeKey = route.key;
-    discoveredFiles.clear();
-    generatedPaths = new Set();
-    revision += 1;
-    plan = null;
-  }
+  routeKey = route.key;
+  discoveredFiles.clear();
+  generatedPaths = new Set();
+  revision += 1;
+  plan = null;
   installOpener();
   const desired = await loadHideViewed();
   if (generation !== initializationGeneration) return;

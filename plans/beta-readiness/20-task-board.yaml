@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T05
+current_focus: T08
 approval:
   status: approved
   date: 2026-07-13
@@ -92,14 +92,19 @@ tasks:
 
   - id: T05
     title: Mount and verify virtualized files before mutation
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T04]
     acceptance_criteria:
       - Every mutation verifies the rendered pathname before clicking
       - Off-screen discovered files can be changed or fail explicitly without wrong-file mutation
     files_touched: [src/content, src/github, tests/fixtures]
-    evidence: []
+    evidence:
+      - command: npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:e2e
+        result: pass
+    commit:
+      hash: d1a6604
+      message: "fix(operations): mount virtualized targets"
 
   - id: T06
     title: Add realistic core workflow integration coverage
@@ -125,7 +130,7 @@ tasks:
 
   - id: T08
     title: Scope generated identity to the current PR revision
-    status: pending
+    status: in_progress
     priority: medium
     depends_on: [T04]
     acceptance_criteria:
@@ -229,3 +234,7 @@ history:
     task: T04
     commit: ee4abfb
     note: Added bounded virtualized discovery with scroll restoration and stall reporting.
+  - timestamp: 2026-07-13
+    task: T05
+    commit: d1a6604
+    note: Mounted and path-verified virtualized targets before mutation.
