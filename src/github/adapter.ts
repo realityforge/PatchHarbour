@@ -161,7 +161,11 @@ export async function setFileViewed(
   if (
     !(await waitForCondition(
       control.ownerDocument,
-      () => isViewed(control) === checked,
+      () =>
+        isViewed(control) === checked ||
+        (checked &&
+          hideViewedFromUrl(document) === true &&
+          findViewedControl(document, path) === null),
     ))
   )
     throw new Error(`GitHub did not update ${path}`);

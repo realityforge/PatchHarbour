@@ -101,6 +101,19 @@ describe("GitHub adapter", () => {
     await setFileViewed(doc, "src/delayed.ts", "viewed");
     expect(discoverFiles(doc).files[0]?.viewed).toBe(true);
   });
+  it("accepts GitHub hiding a file after it is marked viewed", async () => {
+    history.replaceState({}, "", "/pull/1/changes?show-viewed-files=false");
+    document.body.innerHTML =
+      '<div data-path="src/hidden.ts"><button aria-label="Not Viewed">Viewed</button></div>';
+    const root = document.querySelector("[data-path]");
+    const button = document.querySelector("button");
+    if (!root || !button) throw new Error("hidden file fixture missing");
+    button.addEventListener("click", () => root.remove());
+
+    await expect(
+      setFileViewed(document, "src/hidden.ts", "viewed"),
+    ).resolves.toBeUndefined();
+  });
   it("recognizes GitHub's generated-file rendering notice", () => {
     const doc = new DOMParser().parseFromString(
       `<div data-testid="progressive-diffs-list"><div role="region" id="diff-generated" aria-labelledby="generated-heading"><h3 id="generated-heading"><a href="#diff-generated">database/schema.sql</a></h3><p>Some generated files are not rendered by default. Learn more about customizing how changed files appear on GitHub.</p><button aria-label="Not Viewed">Viewed</button></div></div>`,
