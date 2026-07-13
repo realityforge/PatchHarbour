@@ -54,6 +54,12 @@ header p {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.operation-status {
+  min-height: 18px;
+  margin: -6px 2px 10px;
+  color: #59636e;
+  font-size: 11px;
+}
 .discovery-pie {
   --discovery-angle: 0deg;
   width: 15px;
@@ -241,6 +247,9 @@ footer {
     border-color: #484f58;
   }
   .discovery-status {
+    color: #8b949e;
+  }
+  .operation-status {
     color: #8b949e;
   }
 }

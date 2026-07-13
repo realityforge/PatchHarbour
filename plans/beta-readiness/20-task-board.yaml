@@ -24,7 +24,14 @@ tasks:
       - Panel visibly announces connection, no-op, success, timeout, and failure results
       - Content responses preserve request-appropriate types or a common typed error
       - Transient operation feedback uses an accessible live region without restoring a permanent connection label
-    files_touched: [src/domain/messages.ts, src/content/index.ts, src/panel/index.tsx, src/panel/styles.css, tests]
+    files_touched:
+      [
+        src/domain/messages.ts,
+        src/content/index.ts,
+        src/panel/index.tsx,
+        src/panel/styles.css,
+        tests,
+      ]
     evidence: []
 
   - id: T02
@@ -35,7 +42,8 @@ tasks:
     acceptance_criteria:
       - Competing preview or execute requests cannot replace an active plan
       - Cancel remains in progress until execution stops and reports final counts
-    files_touched: [src/content/index.ts, src/panel/index.tsx, src/domain/messages.ts, tests]
+    files_touched:
+      [src/content/index.ts, src/panel/index.tsx, src/domain/messages.ts, tests]
     evidence: []
 
   - id: T03
@@ -46,7 +54,8 @@ tasks:
     acceptance_criteria:
       - Equal discovered and total counts report complete
       - Bulk actions are blocked until complete discovery; stalled discovery never mutates a subset
-    files_touched: [src/github/adapter.ts, src/content/index.ts, src/panel/index.tsx, tests]
+    files_touched:
+      [src/github/adapter.ts, src/content/index.ts, src/panel/index.tsx, tests]
     evidence: []
 
   - id: T04
@@ -125,7 +134,14 @@ tasks:
       - Direct and SPA entry behavior is tested before manifest scope changes
       - Manifest uses the narrowest working host scope or documents why broader scope is required
       - Privacy policy accurately covers local processing, Chrome Sync, retention, and deletion
-    files_touched: [public/manifest.json, scripts/validate-extension.mjs, PRIVACY.md, README.md, tests]
+    files_touched:
+      [
+        public/manifest.json,
+        scripts/validate-extension.mjs,
+        PRIVACY.md,
+        README.md,
+        tests,
+      ]
     evidence: []
 
   - id: T11

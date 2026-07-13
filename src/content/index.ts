@@ -370,9 +370,10 @@ chrome.runtime.onMessage.addListener(
       }
     })().catch((error: unknown) => {
       respond({
-        type: "filter-result",
-        ok: false,
-        error: error instanceof Error ? error.message : String(error),
+        type: "request-error",
+        requestType: request.type,
+        code: "unexpected-error",
+        message: error instanceof Error ? error.message : String(error),
       });
     });
     return true;

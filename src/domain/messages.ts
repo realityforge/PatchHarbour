@@ -70,6 +70,12 @@ export interface WhitespaceRequest {
   readonly type: "whitespace-request";
   readonly desired: boolean;
 }
+export interface RequestError {
+  readonly type: "request-error";
+  readonly requestType: ContentRequest["type"];
+  readonly code: "unexpected-error";
+  readonly message: string;
+}
 export type ContentRequest =
   | PanelRequest
   | FilterRequest
@@ -79,6 +85,7 @@ export type ContentResponse =
   | PageSnapshot
   | OperationPreview
   | OperationProgress
+  | RequestError
   | {
       readonly type: "filter-result";
       readonly ok: boolean;

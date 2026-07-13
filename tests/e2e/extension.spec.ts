@@ -137,6 +137,7 @@ test("renders the built panel against a content-script contract", async () => {
       page.getByRole("button", { name: "Applying…" }),
     ).toBeDisabled();
     await expect(ignoreWhitespace).toHaveClass(/active/);
+    await expect(page.getByText("Whitespace ignored.")).toBeVisible();
     await expect(
       page.getByRole("button", {
         name: "Mark files matching Documentation as viewed",

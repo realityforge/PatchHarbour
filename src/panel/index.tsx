@@ -20,7 +20,12 @@ async function send(request: ContentRequest): Promise<ContentResponse> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined)
     throw new Error("Open a GitHub Files Changed tab.");
-  return chrome.tabs.sendMessage(tab.id, request) as Promise<ContentResponse>;
+  const response = (await chrome.tabs.sendMessage(
+    tab.id,
+    request,
+  )) as ContentResponse;
+  if (response.type === "request-error") throw new Error(response.message);
+  return response;
 }
 const operationId = () => crypto.randomUUID();
 
@@ -32,7 +37,7 @@ function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [, setMessage] = useState("Connecting to GitHub…");
+  const [message, setMessage] = useState("");
   const [progress, setProgress] = useState<{
     id: string;
     completed: number;
@@ -48,7 +53,6 @@ function App() {
       const response = await send({ type: "snapshot-request" });
       if (response.type === "page-snapshot") {
         setSnapshot(response);
-        if (!silent) setMessage(`${response.files.length} files discovered`);
       }
     } catch {
       setSnapshot(null);
@@ -131,6 +135,8 @@ function App() {
     setBusy(source);
     try {
       await runOperation(desiredState, generatedOnly, selected);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(null);
     }
@@ -168,20 +174,24 @@ function App() {
     )
       return;
     setProgress({ id, completed: 0, total: preview.changeCount });
-    const result = await send({
-      type: "execute-request",
-      operationId: id,
-      routeKey: snapshot.routeKey,
-      revision: snapshot.revision,
-    });
-    if (result.type === "operation-progress")
+    try {
+      const result = await send({
+        type: "execute-request",
+        operationId: id,
+        routeKey: snapshot.routeKey,
+        revision: snapshot.revision,
+      });
+      if (result.type !== "operation-progress")
+        throw new Error("GitHub returned an unexpected operation response.");
       setMessage(
         result.cancelled
           ? `Cancelled after ${result.completed} files.`
           : `Changed ${String(result.completed - (result.failures?.length ?? 0))} files${result.failures?.length ? `; ${String(result.failures.length)} failed` : ""}.`,
       );
-    setProgress(null);
-    await refresh();
+    } finally {
+      setProgress(null);
+      await refresh(true);
+    }
   }
   async function save() {
     const candidate = {
@@ -330,6 +340,9 @@ function App() {
             />
           </div>
         )}
+      </div>
+      <div class="operation-status" role="status" aria-live="polite">
+        {message}
       </div>
       <section>
         <div class="section-title">
