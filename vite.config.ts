@@ -17,7 +17,7 @@ export default defineConfig({
         assetFileNames: "assets/[name]-[hash][extname]",
       },
     },
-    sourcemap: true,
+    sourcemap: process.env.PATCHHARBOUR_STORE_BUILD !== "1",
     target: "chrome116",
   },
 });

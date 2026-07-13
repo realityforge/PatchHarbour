@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T10
+current_focus: T11
 approval:
   status: approved
   date: 2026-07-13
@@ -172,7 +172,7 @@ tasks:
 
   - id: T10
     title: Minimize or justify host access and add privacy policy
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T07]
     acceptance_criteria:
@@ -187,11 +187,16 @@ tasks:
         README.md,
         tests,
       ]
-    evidence: []
+    evidence:
+      - command: npm run format:check
+        result: pass
+    commit:
+      hash: 11e0779
+      message: "docs: define privacy and permission scope"
 
   - id: T11
     title: Build and validate a store-ready package
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T10]
     acceptance_criteria:
@@ -274,3 +279,7 @@ history:
     task: T09
     commit: 17db97d
     note: Enforced 85% per-file adapter coverage with meaningful branch tests.
+  - timestamp: 2026-07-13
+    task: T10
+    commit: 11e0779
+    note: Added privacy policy and documented the minimum viable PR-page scope.
