@@ -30,8 +30,10 @@
       globalThis.scrollTo = (options, y) => {
         virtualTop =
           typeof options === "object" ? (options.top ?? 0) : (y ?? 0);
+        document.querySelector("main").replaceChildren();
+        document.body.style.minHeight = virtualTop < 500 ? "1800px" : "2200px";
         nativeScrollTo(options, y);
-        render();
+        requestAnimationFrame(render);
       };
       render();
     </script>
