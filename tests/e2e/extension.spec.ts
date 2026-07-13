@@ -54,8 +54,11 @@ test("renders the built panel against a content-script contract", async () => {
         routeKey: "realityforge/braid/pull/8/changes",
         revision: 1,
         completeness: "complete",
-        files: [{ path: "src/example.ts", viewed: false, generated: false }],
-        totalCount: 1,
+        files: [
+          { path: "src/example.ts", viewed: false, generated: false },
+          { path: "dist/example.js", viewed: false, generated: true },
+        ],
+        totalCount: 2,
         discovering: false,
         whitespaceIgnored: false,
         filter: { desired: false, observed: false, status: "ready" },
@@ -151,7 +154,7 @@ test("renders the built panel against a content-script contract", async () => {
     await expect(
       page.getByRole("heading", { name: "PatchHarbour" }),
     ).toBeVisible();
-    await expect(page.getByText("1/1 files discovered")).toBeVisible();
+    await expect(page.getByText("2/2 files discovered")).toBeVisible();
     await expect(
       page.getByText("Actions affect discovered files only."),
     ).toHaveCount(0);
@@ -162,9 +165,43 @@ test("renders the built panel against a content-script contract", async () => {
       const assetDirectory = resolve(import.meta.dirname, "../../store-assets");
       await mkdir(assetDirectory, { recursive: true });
       await page.setViewportSize({ width: 640, height: 400 });
-      await page.screenshot({
-        path: resolve(assetDirectory, "panel-overview-640x400.png"),
+      await page
+        .locator(".discovery-status span")
+        .first()
+        .evaluate((element) => {
+          element.textContent = "20/43 files discovered";
+        });
+      await page.locator(".discovery-pie").evaluate((element) => {
+        element.classList.remove("complete");
+        element.setAttribute("style", "--discovery-angle: 167deg");
       });
+      await page.screenshot({
+        path: resolve(assetDirectory, "discovery-progress-640x400.png"),
+      });
+      await page
+        .getByRole("heading", { name: "Generated files" })
+        .evaluate((element) => element.closest("section")?.scrollIntoView());
+      await page.waitForTimeout(100);
+      await page.screenshot({
+        path: resolve(assetDirectory, "generated-actions-640x400.png"),
+      });
+      await page
+        .getByRole("heading", { name: "Match files" })
+        .evaluate((element) => element.closest("section")?.scrollIntoView());
+      await page.waitForTimeout(100);
+      await page.screenshot({
+        path: resolve(assetDirectory, "patterns-640x400.png"),
+      });
+
+      const promo = await browser.newPage();
+      await promo.setViewportSize({ width: 440, height: 280 });
+      await promo.setContent(
+        `<style>html,body{margin:0;width:100%;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:22px;color:#fff;background:linear-gradient(145deg,#071426,#0969da)}img{width:92px;height:92px}h1{margin:0;font-size:38px;letter-spacing:-1px}p{margin:8px 0 0;color:#dbeafe;font-size:17px}</style><main><img src="http://127.0.0.1:${String(address.port)}/icons/icon-128.png"><div><h1>PatchHarbour</h1><p>Bring changed files safely into port.</p></div></main>`,
+      );
+      await promo.screenshot({
+        path: resolve(assetDirectory, "small-promo-440x280.png"),
+      });
+      await promo.close();
     }
     await expect
       .poll(() =>

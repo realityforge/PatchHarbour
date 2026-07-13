@@ -46,11 +46,11 @@ Official Chrome documentation checked on 13 July 2026 requires:
 - at least one screenshot, up to five, at 1280×800 or 640×400 pixels; and
 - a 440×280 PNG or JPEG small promotional tile.
 
-The repository contains the actual-UI screenshot
-`store-assets/panel-overview-640x400.png`. The existing packaged icon is
-`public/icons/icon-128.png`. A small promotional tile should be approved by the
-maintainer before store submission because it is marketing artwork rather than
-an application screenshot.
+The repository contains three 640×400 actual-UI screenshots covering discovery
+progress, generated actions, matching, and saved patterns, plus
+`store-assets/small-promo-440x280.png`. The packaged store icon is
+`public/icons/icon-128.png`. The maintainer should give the promotional tile a
+final visual approval before store submission.
 
 Sources: [Complete your listing](https://developer.chrome.com/docs/webstore/cws-dashboard-listing/),
 [Supplying images](https://developer.chrome.com/docs/webstore/images/), and
