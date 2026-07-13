@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T06
+current_focus: T07
 approval:
   status: approved
   date: 2026-07-13
@@ -108,18 +108,23 @@ tasks:
 
   - id: T06
     title: Add realistic core workflow integration coverage
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T02, T05, T08]
     acceptance_criteria:
       - Sanitized fixture covers discovery through execute, failure, and cancellation
       - Filter, whitespace, generated-file, and rapid-route flows are covered
     files_touched: [tests, src/**/*.test.ts]
-    evidence: []
+    evidence:
+      - command: npm run format:check && npm run lint && npm run typecheck && npm run build && npm run test:e2e
+        result: pass
+    commit:
+      hash: c8e9200
+      message: "test(e2e): cover bulk review workflows"
 
   - id: T07
     title: Test panel-opener lifecycle and whitespace navigation
-    status: pending
+    status: in_progress
     priority: medium
     depends_on: [T06]
     acceptance_criteria:
@@ -247,3 +252,7 @@ history:
     task: T08
     commit: 939dfe9
     note: Reset generated-file identity and plans for every review epoch.
+  - timestamp: 2026-07-13
+    task: T06
+    commit: c8e9200
+    note: Added sanitized end-to-end coverage for review workflows and navigation.

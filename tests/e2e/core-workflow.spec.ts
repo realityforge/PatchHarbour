@@ -33,6 +33,10 @@ async function loadContent(page: Page): Promise<void> {
       respond: (response: Response) => void,
     ) => boolean;
     const listeners: Listener[] = [];
+    const connectListeners: ((port: {
+      name: string;
+      onDisconnect: { addListener: (listener: () => void) => void };
+    }) => void)[] = [];
     const outbound: Response[] = [];
     Object.assign(globalThis, {
       chrome: {
@@ -40,7 +44,10 @@ async function loadContent(page: Page): Promise<void> {
           onMessage: {
             addListener: (listener: Listener) => listeners.push(listener),
           },
-          onConnect: { addListener: () => undefined },
+          onConnect: {
+            addListener: (listener: (typeof connectListeners)[number]) =>
+              connectListeners.push(listener),
+          },
           sendMessage: (message: Response) => {
             outbound.push(message);
             return Promise.resolve();
@@ -71,6 +78,20 @@ async function loadContent(page: Page): Promise<void> {
           listener(request, {}, resolveResponse);
         }),
       __phOutbound: outbound,
+      __phConnect: () => {
+        const disconnectListeners: (() => void)[] = [];
+        const port = {
+          name: "patchharbour-panel",
+          onDisconnect: {
+            addListener: (listener: () => void) =>
+              disconnectListeners.push(listener),
+          },
+        };
+        for (const listener of connectListeners) listener(port);
+        return () => {
+          for (const listener of disconnectListeners) listener();
+        };
+      },
     });
   });
   await page.goto("https://github.com/acme/widget/pull/7/changes");
@@ -306,4 +327,34 @@ test("applies filter and whitespace navigation contracts", async ({ page }) => {
   );
   await page.waitForURL(/w=1/);
   expect(page.url()).toContain("show-viewed-files=false");
+});
+
+test("hides the opener until every panel connection closes", async ({
+  page,
+}) => {
+  await loadContent(page);
+  const opener = page.locator("#patchharbour-open");
+  await expect(opener).toBeVisible();
+  await page.evaluate(() => {
+    const connect = (
+      globalThis as typeof globalThis & { __phConnect: () => () => void }
+    ).__phConnect;
+    Object.assign(globalThis, {
+      __closeFirst: connect(),
+      __closeSecond: connect(),
+    });
+  });
+  await expect(opener).toBeHidden();
+  await page.evaluate(() =>
+    (
+      globalThis as typeof globalThis & { __closeFirst: () => void }
+    ).__closeFirst(),
+  );
+  await expect(opener).toBeHidden();
+  await page.evaluate(() =>
+    (
+      globalThis as typeof globalThis & { __closeSecond: () => void }
+    ).__closeSecond(),
+  );
+  await expect(opener).toBeVisible();
 });

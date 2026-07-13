@@ -44,6 +44,10 @@ test("renders the built panel against a content-script contract", async () => {
       const storageListeners: ((
         changes: Record<string, chrome.storage.StorageChange>,
       ) => void)[] = [];
+      const panelConnections: { tabId: number; disconnected: boolean }[] = [];
+      const panelDisconnectListeners: (() => void)[][] = [];
+      let activatedListener: ((info: { tabId: number }) => void) | undefined;
+      let activeTabId = 1;
       let snapshot = {
         type: "page-snapshot",
         routeKey: "realityforge/braid/pull/8/changes",
@@ -58,14 +62,29 @@ test("renders the built panel against a content-script contract", async () => {
       Object.assign(globalThis, {
         chrome: {
           tabs: {
-            query: () => Promise.resolve([{ id: 1 }]),
-            connect: () => ({
-              disconnect: () => undefined,
-              onDisconnect: { addListener: () => undefined },
-            }),
+            query: () => Promise.resolve([{ id: activeTabId }]),
+            connect: (tabId: number) => {
+              const connection = { tabId, disconnected: false };
+              const disconnectListeners: (() => void)[] = [];
+              panelConnections.push(connection);
+              panelDisconnectListeners.push(disconnectListeners);
+              return {
+                disconnect: () => {
+                  connection.disconnected = true;
+                },
+                onDisconnect: {
+                  addListener: (listener: () => void) =>
+                    disconnectListeners.push(listener),
+                },
+              };
+            },
             onActivated: {
-              addListener: () => undefined,
-              removeListener: () => undefined,
+              addListener: (listener: (info: { tabId: number }) => void) => {
+                activatedListener = listener;
+              },
+              removeListener: () => {
+                activatedListener = undefined;
+              },
             },
             sendMessage: (
               _id: number,
@@ -116,6 +135,15 @@ test("renders the built panel against a content-script contract", async () => {
             },
           },
         },
+        __phPanelConnections: panelConnections,
+        __phActivateTab: (tabId: number) => {
+          activeTabId = tabId;
+          activatedListener?.({ tabId });
+        },
+        __phDisconnectLastPanel: () => {
+          for (const listener of panelDisconnectListeners.at(-1) ?? [])
+            listener();
+        },
       });
     });
     await page.goto(`http://127.0.0.1:${String(address.port)}/panel.html`);
@@ -129,6 +157,64 @@ test("renders the built panel against a content-script contract", async () => {
     await expect(
       page.getByRole("button", { name: "Mark viewed" }).first(),
     ).toBeEnabled();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              globalThis as typeof globalThis & {
+                __phPanelConnections: { tabId: number }[];
+              }
+            ).__phPanelConnections[0]?.tabId,
+        ),
+      )
+      .toBe(1);
+    await page.evaluate(() =>
+      (
+        globalThis as typeof globalThis & {
+          __phActivateTab: (tabId: number) => void;
+        }
+      ).__phActivateTab(2),
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              globalThis as typeof globalThis & {
+                __phPanelConnections: {
+                  tabId: number;
+                  disconnected: boolean;
+                }[];
+              }
+            ).__phPanelConnections,
+        ),
+      )
+      .toEqual([
+        { tabId: 1, disconnected: true },
+        { tabId: 2, disconnected: false },
+      ]);
+    await page.evaluate(() =>
+      (
+        globalThis as typeof globalThis & {
+          __phDisconnectLastPanel: () => void;
+        }
+      ).__phDisconnectLastPanel(),
+    );
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              (
+                globalThis as typeof globalThis & {
+                  __phPanelConnections: { tabId: number }[];
+                }
+              ).__phPanelConnections.length,
+          ),
+        { timeout: 3_000 },
+      )
+      .toBe(3);
     const ignoreWhitespace = page.getByRole("button", {
       name: "Ignore whitespace",
     });
