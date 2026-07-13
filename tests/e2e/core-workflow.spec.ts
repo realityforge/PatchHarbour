@@ -10,10 +10,18 @@ const fixture = readFileSync(
   resolve(import.meta.dirname, "../fixtures/github-pr-changes.html"),
   "utf8",
 );
+const virtualizedFixture = readFileSync(
+  resolve(import.meta.dirname, "../fixtures/github-pr-virtualized.html"),
+  "utf8",
+);
 
 const assetOrigin = "https://patchharbour.test";
 
-async function loadContent(page: Page): Promise<void> {
+async function loadContent(
+  page: Page,
+  html = fixture,
+  expectedTotal = 4,
+): Promise<void> {
   const dist = resolve(import.meta.dirname, "../../dist");
   await page.route(`${assetOrigin}/**`, (route) => {
     const url = new URL(route.request().url());
@@ -24,7 +32,7 @@ async function loadContent(page: Page): Promise<void> {
     });
   });
   await page.route("https://github.com/**", (route) =>
-    route.fulfill({ contentType: "text/html", body: fixture }),
+    route.fulfill({ contentType: "text/html", body: html }),
   );
   await page.addInitScript(() => {
     type Listener = (
@@ -94,14 +102,16 @@ async function loadContent(page: Page): Promise<void> {
       },
     });
   });
-  await page.goto("https://github.com/acme/widget/pull/7/changes");
+  await page.goto(
+    "https://github.com/acme/widget/pull/7/changes?show-viewed-files=true",
+  );
   await page.addScriptTag({ type: "module", url: `${assetOrigin}/content.js` });
   await expect
     .poll(() => send(page, { type: "snapshot-request" }))
     .toMatchObject({
       type: "page-snapshot",
       completeness: "complete",
-      totalCount: 4,
+      totalCount: expectedTotal,
     });
 }
 
@@ -357,4 +367,78 @@ test("hides the opener until every panel connection closes", async ({
     ).__closeSecond(),
   );
   await expect(opener).toBeVisible();
+});
+
+test("mounts and mutates replaced virtualized regions by exact path", async ({
+  page,
+}) => {
+  await loadContent(page, virtualizedFixture, 2);
+  await page.waitForTimeout(200);
+  const state = await snapshot(page);
+  expect(state.files).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ path: "src/top.ts" }),
+      expect.objectContaining({ path: "src/bottom.ts" }),
+    ]),
+  );
+  await send(page, {
+    type: "preview-request",
+    operationId: "virtualized",
+    routeKey: state.routeKey,
+    revision: state.revision,
+    desiredState: "viewed",
+    expression: "src/**",
+  });
+  await expect(
+    send(page, { type: "execute-request", operationId: "virtualized" }),
+  ).resolves.toMatchObject({ completed: 2, failures: [] });
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.locator("a[title='src/top.ts']")).toBeVisible();
+  await expect(page.locator("main button")).toHaveAttribute(
+    "aria-label",
+    "Viewed",
+  );
+  await page.evaluate(() => scrollTo(0, 1200));
+  await expect(page.locator("a[title='src/bottom.ts']")).toBeVisible();
+  await expect(page.locator("main button")).toHaveAttribute(
+    "aria-label",
+    "Viewed",
+  );
+});
+
+test("rebuilds generated identity after a same-route DOM revision", async ({
+  page,
+}) => {
+  await loadContent(page);
+  const before = await snapshot(page);
+  expect(
+    (before.files as { generated: boolean }[]).filter((file) => file.generated),
+  ).toHaveLength(1);
+
+  await page
+    .locator("#diff-generated .Label")
+    .evaluate((element) => element.remove());
+  await expect
+    .poll(async () => (await snapshot(page)).revision)
+    .toBeGreaterThan(before.revision as number);
+  await expect
+    .poll(
+      async () =>
+        ((await snapshot(page)).files as { generated: boolean }[]).filter(
+          (file) => file.generated,
+        ).length,
+    )
+    .toBe(0);
+
+  const after = await snapshot(page);
+  await expect(
+    send(page, {
+      type: "preview-request",
+      operationId: "generated-after-revision",
+      routeKey: after.routeKey,
+      revision: after.revision,
+      desiredState: "viewed",
+      generatedOnly: true,
+    }),
+  ).resolves.toMatchObject({ changeCount: 0 });
 });

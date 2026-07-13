@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Virtualized pull request</title>
+  </head>
+  <body style="min-height: 1800px">
+    <nav><a role="tab" aria-selected="true">Files changed (2)</a></nav>
+    <main data-testid="progressive-diffs-list"></main>
+    <script>
+      const viewed = new Map([
+        ["src/top.ts", false],
+        ["src/bottom.ts", false],
+      ]);
+      let virtualTop = 0;
+      const render = () => {
+        const path = virtualTop < 500 ? "src/top.ts" : "src/bottom.ts";
+        const id = path.endsWith("top.ts") ? "top" : "bottom";
+        const main = document.querySelector("main");
+        main.innerHTML = `<section role="region" id="diff-${id}" aria-labelledby="title-${id}"><h2 id="title-${id}"><a href="#diff-${id}" title="${path}">${path}</a></h2><button aria-label="${viewed.get(path) ? "Viewed" : "Not Viewed"}" type="button">Viewed</button></section>`;
+        main.querySelector("button").addEventListener("click", (event) => {
+          viewed.set(path, !viewed.get(path));
+          event.currentTarget.setAttribute(
+            "aria-label",
+            viewed.get(path) ? "Viewed" : "Not Viewed",
+          );
+        });
+      };
+      const nativeScrollTo = scrollTo.bind(globalThis);
+      globalThis.scrollTo = (options, y) => {
+        virtualTop =
+          typeof options === "object" ? (options.top ?? 0) : (y ?? 0);
+        nativeScrollTo(options, y);
+        render();
+      };
+      render();
+    </script>
+  </body>
+</html>

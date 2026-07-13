@@ -240,14 +240,17 @@ async function initialize(generation: number): Promise<void> {
   if (!observer) {
     let timer = 0;
     observer = new MutationObserver(() => {
-      if (!executing) {
+      if (!executing && !discovering) {
         clearTimeout(timer);
         timer = window.setTimeout(() => {
           const next = fingerprint();
           if (next !== discoveryFingerprint) {
             discoveryFingerprint = next;
+            discoveredFiles.clear();
+            generatedPaths = new Set();
             revision += 1;
             plan = null;
+            startDiscovery(initializationGeneration);
           }
         }, 100);
       }
