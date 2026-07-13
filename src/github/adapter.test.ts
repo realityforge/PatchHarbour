@@ -47,6 +47,19 @@ describe("GitHub adapter", () => {
     await setFileViewed(doc, "src/generated-name.ts", "viewed");
     expect(discoverFiles(doc).files[0]?.viewed).toBe(true);
   });
+  it("waits for GitHub to update a Viewed control", async () => {
+    const doc = new DOMParser().parseFromString(
+      `<div data-path="src/delayed.ts"><button aria-label="Not Viewed">Viewed</button></div>`,
+      "text/html",
+    );
+    const button = doc.querySelector("button");
+    if (!button) throw new Error("button fixture missing");
+    button.addEventListener("click", () => {
+      setTimeout(() => button.setAttribute("aria-label", "Viewed"), 20);
+    });
+    await setFileViewed(doc, "src/delayed.ts", "viewed");
+    expect(discoverFiles(doc).files[0]?.viewed).toBe(true);
+  });
   it("recognizes GitHub's generated-file rendering notice", () => {
     const doc = new DOMParser().parseFromString(
       `<div data-testid="progressive-diffs-list"><div role="region" id="diff-generated" aria-labelledby="generated-heading"><h3 id="generated-heading"><a href="#diff-generated">database/schema.sql</a></h3><p>Some generated files are not rendered by default. Learn more about customizing how changed files appear on GitHub.</p><button aria-label="Not Viewed">Viewed</button></div></div>`,
@@ -71,6 +84,24 @@ describe("GitHub adapter", () => {
     );
     await expect(setHideViewed(doc, true)).resolves.toBe(true);
     expect(item.getAttribute("aria-checked")).toBe("false");
+  });
+  it("waits for GitHub to render the Viewed files menu", async () => {
+    const doc = new DOMParser().parseFromString(
+      `<button aria-label="Filter options"></button>`,
+      "text/html",
+    );
+    const opener = doc.querySelector("button");
+    if (!opener) throw new Error("opener fixture missing");
+    opener.addEventListener("click", () => {
+      setTimeout(() => {
+        const item = doc.createElement("div");
+        item.setAttribute("role", "menuitemcheckbox");
+        item.setAttribute("aria-checked", "true");
+        item.textContent = "Viewed files";
+        doc.body.append(item);
+      }, 20);
+    });
+    await expect(readHideViewed(doc)).resolves.toBe(false);
   });
   it("reads GitHub's stable show-viewed-files URL state without an open menu", async () => {
     history.replaceState({}, "", "/pull/1/changes?show-viewed-files=false");

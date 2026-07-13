@@ -135,7 +135,12 @@ export async function setFileViewed(
   const checked = desired === "viewed";
   if (isViewed(control) === checked) return;
   control.click();
-  if (!(await waitUntil(() => isViewed(control) === checked)))
+  if (
+    !(await waitForCondition(
+      control.ownerDocument,
+      () => isViewed(control) === checked,
+    ))
+  )
     throw new Error(`GitHub did not update ${path}`);
 }
 function viewedMenuItem(document: Document): HTMLElement | null {
@@ -174,7 +179,7 @@ export async function readHideViewed(
         button.textContent?.trim() === "Filter options",
     );
     opener?.click();
-    item = await waitForElement(() => viewedMenuItem(document));
+    item = await waitForElement(document, () => viewedMenuItem(document));
   }
   return item ? item.getAttribute("aria-checked") !== "true" : null;
 }
@@ -200,24 +205,42 @@ export async function setHideViewed(
   }
   if (observed === null) return false;
   if (observed !== desired) item.click();
-  return waitUntil(
+  return waitForCondition(
+    document,
     () => (item.getAttribute("aria-checked") !== "true") === desired,
   );
 }
-async function waitUntil(read: () => boolean): Promise<boolean> {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    if (read()) return true;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return false;
+function waitForCondition(
+  document: Document,
+  read: () => boolean,
+  timeoutMs = 5_000,
+): Promise<boolean> {
+  if (read()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const finish = (value: boolean) => {
+      observer.disconnect();
+      document.removeEventListener("change", check, true);
+      clearTimeout(timeout);
+      resolve(value);
+    };
+    const check = () => {
+      if (read()) finish(true);
+    };
+    const observer = new MutationObserver(check);
+    const timeout = setTimeout(() => finish(false), timeoutMs);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+    document.addEventListener("change", check, true);
+  });
 }
 async function waitForElement(
+  document: Document,
   read: () => HTMLElement | null,
 ): Promise<HTMLElement | null> {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    const value = read();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return null;
+  return (await waitForCondition(document, () => read() !== null))
+    ? read()
+    : null;
 }

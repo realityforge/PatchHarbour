@@ -330,16 +330,12 @@ chrome.runtime.onMessage.addListener(
   },
 );
 
-let previousUrl = location.href;
-setInterval(() => {
-  if (location.href !== previousUrl) {
-    previousUrl = location.href;
-    void initialize().catch(() => {
-      observer?.disconnect();
-      document.getElementById("patchharbour-open")?.remove();
-    });
-  }
-}, 500);
-void initialize().catch(() => {
-  document.getElementById("patchharbour-open")?.remove();
-});
+const initializeForNavigation = () => {
+  void initialize().catch(() => {
+    observer?.disconnect();
+    document.getElementById("patchharbour-open")?.remove();
+  });
+};
+document.addEventListener("turbo:load", initializeForNavigation);
+window.addEventListener("popstate", initializeForNavigation);
+initializeForNavigation();
