@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   discoverFiles,
   readHideViewed,
+  readWhitespaceIgnored,
   setFileViewed,
   setHideViewed,
+  urlWithWhitespaceIgnored,
 } from "./adapter";
 
 function page(): Document {
@@ -107,5 +109,20 @@ describe("GitHub adapter", () => {
     history.replaceState({}, "", "/pull/1/changes?show-viewed-files=false");
     await expect(readHideViewed(document)).resolves.toBe(true);
     await expect(setHideViewed(document, true)).resolves.toBe(true);
+  });
+  it("reads and updates GitHub's whitespace URL state", () => {
+    const source =
+      "https://github.com/realityforge/braid/pull/8/changes?show-viewed-files=false&diff=split#diff-example";
+    expect(readWhitespaceIgnored(source)).toBe(false);
+    const ignored = urlWithWhitespaceIgnored(source, true);
+    expect(ignored.searchParams.get("w")).toBe("1");
+    expect(ignored.searchParams.get("show-viewed-files")).toBe("false");
+    expect(ignored.searchParams.get("diff")).toBe("split");
+    expect(ignored.hash).toBe("#diff-example");
+    expect(readWhitespaceIgnored(ignored)).toBe(true);
+    const shown = urlWithWhitespaceIgnored(ignored, false);
+    expect(shown.searchParams.has("w")).toBe(false);
+    expect(shown.searchParams.get("diff")).toBe("split");
+    expect(shown.hash).toBe("#diff-example");
   });
 });

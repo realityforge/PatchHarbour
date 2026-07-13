@@ -12,6 +12,7 @@ export interface PageSnapshot {
   readonly files: readonly DiscoveredFile[];
   readonly totalCount: number | null;
   readonly discovering: boolean;
+  readonly whitespaceIgnored: boolean;
   readonly filter: {
     readonly desired: boolean;
     readonly observed: boolean | null;
@@ -65,14 +66,26 @@ export interface FilterRequest {
   readonly type: "filter-request";
   readonly desired: boolean;
 }
+export interface WhitespaceRequest {
+  readonly type: "whitespace-request";
+  readonly desired: boolean;
+}
 export type ContentRequest =
-  PanelRequest | FilterRequest | { readonly type: "snapshot-request" };
+  | PanelRequest
+  | FilterRequest
+  | WhitespaceRequest
+  | { readonly type: "snapshot-request" };
 export type ContentResponse =
   | PageSnapshot
   | OperationPreview
   | OperationProgress
   | {
       readonly type: "filter-result";
+      readonly ok: boolean;
+      readonly error?: string;
+    }
+  | {
+      readonly type: "whitespace-result";
       readonly ok: boolean;
       readonly error?: string;
     };

@@ -8,6 +8,29 @@ export interface GithubDiscovery {
   readonly files: readonly DiscoveredFile[];
   readonly completeness: DiscoveryCompleteness;
 }
+export function readWhitespaceIgnored(value: string | URL): boolean {
+  const url = typeof value === "string" ? new URL(value) : value;
+  return url.searchParams.get("w") === "1";
+}
+export function urlWithWhitespaceIgnored(
+  value: string | URL,
+  desired: boolean,
+): URL {
+  const url = new URL(value);
+  if (desired) url.searchParams.set("w", "1");
+  else url.searchParams.delete("w");
+  return url;
+}
+export function setWhitespaceIgnored(
+  document: Document,
+  desired: boolean,
+): boolean {
+  const current = readWhitespaceIgnored(document.location.href);
+  if (current === desired) return true;
+  const url = urlWithWhitespaceIgnored(document.location.href, desired);
+  document.defaultView?.location.replace(url.href);
+  return true;
+}
 export function readTotalFileCount(document: Document): number | null {
   const selectedTab = document.querySelector<HTMLElement>(
     '[role="tab"][aria-selected="true"]',

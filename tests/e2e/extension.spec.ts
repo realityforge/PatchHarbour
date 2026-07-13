@@ -44,7 +44,7 @@ test("renders the built panel against a content-script contract", async () => {
       const storageListeners: ((
         changes: Record<string, chrome.storage.StorageChange>,
       ) => void)[] = [];
-      const snapshot = {
+      let snapshot = {
         type: "page-snapshot",
         routeKey: "realityforge/braid/pull/8/changes",
         revision: 1,
@@ -52,18 +52,28 @@ test("renders the built panel against a content-script contract", async () => {
         files: [{ path: "src/example.ts", viewed: false, generated: false }],
         totalCount: 43,
         discovering: true,
+        whitespaceIgnored: false,
         filter: { desired: false, observed: false, status: "ready" },
       };
       Object.assign(globalThis, {
         chrome: {
           tabs: {
             query: () => Promise.resolve([{ id: 1 }]),
-            sendMessage: (_id: number, request: { type: string }) =>
-              Promise.resolve(
-                request.type === "snapshot-request"
-                  ? snapshot
-                  : { type: "filter-result", ok: true },
-              ),
+            sendMessage: (
+              _id: number,
+              request: { type: string; desired?: boolean },
+            ) => {
+              if (request.type === "snapshot-request")
+                return Promise.resolve(snapshot);
+              if (request.type === "whitespace-request") {
+                snapshot = {
+                  ...snapshot,
+                  whitespaceIgnored: request.desired === true,
+                };
+                return Promise.resolve({ type: "whitespace-result", ok: true });
+              }
+              return Promise.resolve({ type: "filter-result", ok: true });
+            },
           },
           storage: {
             sync: {
@@ -111,6 +121,14 @@ test("renders the built panel against a content-script contract", async () => {
     await expect(
       page.getByRole("button", { name: "Mark viewed" }).first(),
     ).toBeEnabled();
+    const ignoreWhitespace = page.getByRole("button", {
+      name: "Ignore whitespace",
+    });
+    await ignoreWhitespace.click();
+    await expect(
+      page.getByRole("button", { name: "Applying…" }),
+    ).toBeDisabled();
+    await expect(ignoreWhitespace).toHaveClass(/active/);
     await expect(
       page.getByRole("button", {
         name: "Mark files matching Documentation as viewed",

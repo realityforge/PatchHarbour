@@ -234,6 +234,42 @@ function App() {
       setBusy(null);
     }
   }
+  async function whitespace(desired: boolean) {
+    setBusy(`whitespace:${String(desired)}`);
+    try {
+      try {
+        const response = await send({
+          type: "whitespace-request",
+          desired,
+        });
+        if (response.type === "whitespace-result" && !response.ok)
+          throw new Error(response.error ?? "Whitespace setting unavailable.");
+      } catch {
+        // Navigation can close the message channel; reconnect below is authoritative.
+      }
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        try {
+          const response = await send({ type: "snapshot-request" });
+          if (
+            response.type === "page-snapshot" &&
+            response.whitespaceIgnored === desired
+          ) {
+            setSnapshot(response);
+            setMessage(
+              desired ? "Whitespace ignored." : "Whitespace displayed.",
+            );
+            return;
+          }
+        } catch {
+          // Content script is reconnecting after GitHub navigation.
+        }
+      }
+      setMessage("GitHub did not finish updating the whitespace view.");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const domUnavailable = !snapshot || snapshot.completeness === "unsupported";
   const discoveredCount = snapshot?.files.length ?? 0;
@@ -296,6 +332,28 @@ function App() {
             setting to retry.
           </p>
         )}
+      </section>
+      <section>
+        <div class="section-title">
+          <h2>Whitespace</h2>
+          <span>Diff display</span>
+        </div>
+        <div class="segmented">
+          <button
+            class={!snapshot?.whitespaceIgnored ? "active" : ""}
+            disabled={domUnavailable || busy !== null}
+            onClick={() => void whitespace(false)}
+          >
+            {busy === "whitespace:false" ? "Applying…" : "Show whitespace"}
+          </button>
+          <button
+            class={snapshot?.whitespaceIgnored ? "active" : ""}
+            disabled={domUnavailable || busy !== null}
+            onClick={() => void whitespace(true)}
+          >
+            {busy === "whitespace:true" ? "Applying…" : "Ignore whitespace"}
+          </button>
+        </div>
       </section>
       <section>
         <div class="section-title">

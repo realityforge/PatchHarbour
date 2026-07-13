@@ -15,8 +15,10 @@ import {
   discoverFiles,
   readTotalFileCount,
   readHideViewed,
+  readWhitespaceIgnored,
   setFileViewed,
   setHideViewed,
+  setWhitespaceIgnored,
 } from "../github/adapter";
 import { loadHideViewed, saveHideViewed } from "../platform/storage";
 
@@ -70,6 +72,7 @@ function snapshot(): PageSnapshot {
     })),
     totalCount: readTotalFileCount(document),
     discovering,
+    whitespaceIgnored: readWhitespaceIgnored(document.location.href),
     filter: {
       desired: false,
       observed: filterObserved,
@@ -227,6 +230,15 @@ chrome.runtime.onMessage.addListener(
           ...(!ok && {
             error: "GitHub's Hide viewed control is not currently available.",
           }),
+        });
+        return;
+      }
+      if (request.type === "whitespace-request") {
+        const ok = setWhitespaceIgnored(document, request.desired);
+        respond({
+          type: "whitespace-result",
+          ok,
+          ...(!ok && { error: "GitHub did not update the whitespace view." }),
         });
         return;
       }
