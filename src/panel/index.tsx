@@ -30,6 +30,7 @@ function App() {
   const [patterns, setPatterns] = useState<readonly SavedPattern[]>([]);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [, setMessage] = useState("Connecting to GitHub…");
   const [progress, setProgress] = useState<{
@@ -182,14 +183,24 @@ function App() {
     }
   }
   async function remove(id: string) {
+    const pattern = patterns.find((candidate) => candidate.id === id);
+    if (!pattern || !confirm(`Remove saved pattern “${pattern.name}”?`)) return;
+    setRemovingId(id);
     try {
       const current = await loadPatterns();
       await savePatterns({
         version: 1,
         patterns: current.patterns.filter((pattern) => pattern.id !== id),
       });
+      if (editingId === id) {
+        setEditingId(null);
+        setName("");
+      }
+      setMessage(`Removed saved pattern “${pattern.name}”.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRemovingId(null);
     }
   }
   async function filter(desired: boolean) {
@@ -369,6 +380,7 @@ function App() {
             </button>
             <button
               title="Mark viewed"
+              aria-label={`Mark files matching ${pattern.name} as viewed`}
               disabled={domUnavailable || busy !== null}
               onClick={() =>
                 void run(
@@ -383,6 +395,7 @@ function App() {
             </button>
             <button
               title="Mark unviewed"
+              aria-label={`Mark files matching ${pattern.name} as unviewed`}
               disabled={domUnavailable || busy !== null}
               onClick={() =>
                 void run(
@@ -398,9 +411,11 @@ function App() {
             <button
               class="danger"
               title="Remove"
+              aria-label={`Remove saved pattern ${pattern.name}`}
+              disabled={removingId !== null}
               onClick={() => void remove(pattern.id)}
             >
-              ×
+              {removingId === pattern.id ? "…" : "×"}
             </button>
           </div>
         ))}

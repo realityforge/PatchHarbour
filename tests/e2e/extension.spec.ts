@@ -35,6 +35,12 @@ test("renders the built panel against a content-script contract", async () => {
   try {
     const page = await browser.newPage();
     await page.addInitScript(() => {
+      const savedPatterns = {
+        version: 1,
+        patterns: [
+          { id: "docs", name: "Documentation", expression: "docs/**" },
+        ],
+      };
       const snapshot = {
         type: "page-snapshot",
         routeKey: "realityforge/braid/pull/8/changes",
@@ -58,7 +64,7 @@ test("renders the built panel against a content-script contract", async () => {
           },
           storage: {
             sync: {
-              get: () => Promise.resolve({}),
+              get: () => Promise.resolve({ savedPatterns }),
               set: () => Promise.resolve(),
             },
             onChanged: {
@@ -86,6 +92,20 @@ test("renders the built panel against a content-script contract", async () => {
     await expect(
       page.getByRole("button", { name: "Mark viewed" }).first(),
     ).toBeEnabled();
+    await expect(
+      page.getByRole("button", {
+        name: "Mark files matching Documentation as viewed",
+      }),
+    ).toBeEnabled();
+    const removal = page.getByRole("button", {
+      name: "Remove saved pattern Documentation",
+    });
+    page.once("dialog", async (dialog) => {
+      expect(dialog.message()).toBe("Remove saved pattern “Documentation”?");
+      await dialog.dismiss();
+    });
+    await removal.click();
+    await expect(removal).toBeVisible();
   } finally {
     await browser.close();
     server.close();
