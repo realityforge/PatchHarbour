@@ -1,0 +1,41 @@
+name: Draft release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/validate-release-tag.mjs
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Install Chrome for Testing 116
+        run: |
+          curl --fail --silent --show-error --location --output chrome.zip https://storage.googleapis.com/chrome-for-testing-public/116.0.5845.96/linux64/chrome-linux64.zip
+          unzip -q chrome.zip
+      - name: Smoke test minimum Chrome
+        run: xvfb-run npm run test:chrome-extension
+        env:
+          CHROME_EXECUTABLE_PATH: ${{ github.workspace }}/chrome-linux64/chrome
+      - run: npm run test:release
+      - run: npm run build:store
+      - name: Create draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME"
+          release/*.zip release/*.sha256
+          --draft --verify-tag --generate-notes
+          --title "PatchHarbour ${GITHUB_REF_NAME#v}"

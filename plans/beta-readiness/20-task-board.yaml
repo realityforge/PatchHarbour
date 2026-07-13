@@ -8,7 +8,7 @@ meta:
     - plans directory empty after cleanup
   statuses: [pending, in_progress, completed, cancelled]
 
-current_focus: T11
+current_focus: T12
 approval:
   status: approved
   date: 2026-07-13
@@ -196,7 +196,7 @@ tasks:
 
   - id: T11
     title: Build and validate a store-ready package
-    status: in_progress
+    status: completed
     priority: high
     depends_on: [T10]
     acceptance_criteria:
@@ -204,11 +204,16 @@ tasks:
       - Manifest references, size, and checksum are validated
       - SemVer 0.1.0-beta.1 maps deterministically to Chrome version 0.1.0.1 and version_name 0.1.0-beta.1
     files_touched: [package.json, vite.config.ts, scripts, public/manifest.json]
-    evidence: []
+    evidence:
+      - command: npm run test:release && npm run build:store twice with equal SHA-256
+        result: pass
+    commit:
+      hash: 8f2a93d
+      message: "build: package deterministic store artifact"
 
   - id: T12
     title: Add safe tag-driven release automation
-    status: pending
+    status: in_progress
     priority: high
     depends_on: [T11]
     acceptance_criteria:
@@ -283,3 +288,7 @@ history:
     task: T10
     commit: 11e0779
     note: Added privacy policy and documented the minimum viable PR-page scope.
+  - timestamp: 2026-07-13
+    task: T11
+    commit: 8f2a93d
+    note: Added deterministic store ZIP, checksum, version mapping, and package validation.
