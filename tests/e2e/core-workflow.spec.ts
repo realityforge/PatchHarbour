@@ -3,8 +3,12 @@ import { resolve } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-type Request = Record<string, unknown> & { type: string };
-type Response = Record<string, unknown> & { type: string };
+import {
+  installContentChromeHarness,
+  type ContentHarnessControls,
+  type HarnessRequest as Request,
+  type HarnessResponse as Response,
+} from "../support/chrome-harness";
 
 const fixture = readFileSync(
   resolve(import.meta.dirname, "../fixtures/github-pr-changes.html"),
@@ -34,74 +38,7 @@ async function loadContent(
   await page.route("https://github.com/**", (route) =>
     route.fulfill({ contentType: "text/html", body: html }),
   );
-  await page.addInitScript(() => {
-    type Listener = (
-      request: Request,
-      sender: object,
-      respond: (response: Response) => void,
-    ) => boolean;
-    const listeners: Listener[] = [];
-    const connectListeners: ((port: {
-      name: string;
-      onDisconnect: { addListener: (listener: () => void) => void };
-    }) => void)[] = [];
-    const outbound: Response[] = [];
-    Object.assign(globalThis, {
-      chrome: {
-        runtime: {
-          onMessage: {
-            addListener: (listener: Listener) => listeners.push(listener),
-          },
-          onConnect: {
-            addListener: (listener: (typeof connectListeners)[number]) =>
-              connectListeners.push(listener),
-          },
-          sendMessage: (message: Response) => {
-            outbound.push(message);
-            return Promise.resolve();
-          },
-        },
-        storage: {
-          local: {
-            get: () => Promise.resolve({}),
-            remove: () => Promise.resolve(),
-          },
-          sync: {
-            get: () =>
-              Promise.resolve({
-                hideViewed: localStorage.getItem("__hideViewed") === "true",
-              }),
-            set: (value: { hideViewed?: boolean }) => {
-              if (value.hideViewed !== undefined)
-                localStorage.setItem("__hideViewed", String(value.hideViewed));
-              return Promise.resolve();
-            },
-          },
-        },
-      },
-      __phSend: (request: Request) =>
-        new Promise<Response>((resolveResponse, reject) => {
-          const listener = listeners[0];
-          if (!listener) return reject(new Error("Content listener missing"));
-          listener(request, {}, resolveResponse);
-        }),
-      __phOutbound: outbound,
-      __phConnect: () => {
-        const disconnectListeners: (() => void)[] = [];
-        const port = {
-          name: "patchharbour-panel",
-          onDisconnect: {
-            addListener: (listener: () => void) =>
-              disconnectListeners.push(listener),
-          },
-        };
-        for (const listener of connectListeners) listener(port);
-        return () => {
-          for (const listener of disconnectListeners) listener();
-        };
-      },
-    });
-  });
+  await page.addInitScript(installContentChromeHarness);
   await page.goto(
     "https://github.com/acme/widget/pull/7/changes?show-viewed-files=true",
   );
@@ -118,9 +55,7 @@ async function loadContent(
 function send(page: Page, request: Request): Promise<Response> {
   return page.evaluate((value) => {
     const sendRequest = (
-      globalThis as typeof globalThis & {
-        __phSend: (request: Request) => Promise<Response>;
-      }
+      globalThis as typeof globalThis & ContentHarnessControls
     ).__phSend;
     return sendRequest(value);
   }, request);
