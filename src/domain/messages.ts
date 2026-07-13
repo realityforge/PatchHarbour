@@ -71,6 +71,10 @@ export interface FilterRequest {
   readonly type: "filter-request";
   readonly desired: boolean;
 }
+export interface OperationalFilterRequest {
+  readonly type: "operational-filter-request";
+  readonly desired: boolean | null;
+}
 export interface WhitespaceRequest {
   readonly type: "whitespace-request";
   readonly desired: boolean;
@@ -84,6 +88,7 @@ export interface RequestError {
 export type ContentRequest =
   | PanelRequest
   | FilterRequest
+  | OperationalFilterRequest
   | WhitespaceRequest
   | { readonly type: "snapshot-request" };
 export type ContentResponse =

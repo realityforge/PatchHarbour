@@ -55,7 +55,7 @@ The extension has no analytics, remote service, or GitHub API integration. `side
 ## Known limitations
 
 - PatchHarbour depends on GitHub's rendered Files Changed interface. GitHub UI changes can temporarily prevent discovery or Viewed-state updates.
-- GitHub virtualizes large diffs. Check the discovered/total counter before running a bulk action; an incomplete count means undiscovered files will not be changed.
+- GitHub virtualizes large diffs. PatchHarbour disables unsafe bulk actions when GitHub stops exposing files; viewed files hidden by preference are handled through action-specific discovery.
 - Generated-file actions use GitHub's displayed metadata and may not include generated files that GitHub has not rendered. Generated-file identity is rediscovered after a page reload.
 - PatchHarbour supports GitHub.com in Chrome 116 or newer; GitHub Enterprise Server and other browsers are not currently supported.
 

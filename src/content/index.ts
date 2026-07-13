@@ -39,6 +39,20 @@ let discovering = false;
 let initializationGeneration = 0;
 let discoveryPromise: Promise<void> | null = null;
 let panelConnections = 0;
+let viewedClickListenerInstalled = false;
+
+async function filterOverride(
+  desired?: boolean | null,
+): Promise<boolean | null> {
+  const response = (await chrome.runtime.sendMessage({
+    type: desired === undefined ? "get-filter-override" : "set-filter-override",
+    routeKey,
+    ...(desired !== undefined && { desired }),
+  })) as { type?: string; desired?: boolean | null } | undefined;
+  return response?.type === "filter-override-result"
+    ? (response.desired ?? null)
+    : null;
+}
 
 async function mountViewedFile(
   path: string,
@@ -85,6 +99,70 @@ function fingerprint(): string {
     discovery.completeness,
     discovery.files.map((file) => [file.path, file.viewed, file.generated]),
   ]);
+}
+
+function visibleFilesFingerprint(
+  files: readonly DiscoveredFile[],
+  excludedPath: string,
+): string {
+  return JSON.stringify(
+    files
+      .filter((file) => file.path !== excludedPath)
+      .map((file) => [file.path, file.viewed, file.generated])
+      .sort(([left], [right]) => String(left).localeCompare(String(right))),
+  );
+}
+
+function installViewedClickReconciliation(): void {
+  if (viewedClickListenerInstalled) return;
+  viewedClickListenerInstalled = true;
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (executing || discovering || !(event.target instanceof Node)) return;
+      const before = discoverFiles(document).files;
+      const clicked = before.find((file) => {
+        const control = findViewedControl(document, file.path);
+        return (
+          control?.contains(event.target as Node) ||
+          (control instanceof HTMLInputElement &&
+            [...(control.labels ?? [])].some((label) =>
+              label.contains(event.target as Node),
+            ))
+        );
+      });
+      if (!clicked) return;
+      const generation = initializationGeneration;
+      window.setTimeout(() => {
+        if (executing || discovering || generation !== initializationGeneration)
+          return;
+        const after = discoverFiles(document).files;
+        if (
+          visibleFilesFingerprint(before, clicked.path) !==
+          visibleFilesFingerprint(after, clicked.path)
+        )
+          return;
+        const observed = after.find((file) => file.path === clicked.path);
+        const updated =
+          observed && observed.viewed !== clicked.viewed
+            ? observed
+            : !observed && filterObserved === true && !clicked.viewed
+              ? { ...clicked, viewed: true }
+              : null;
+        if (!updated) return;
+        for (const file of after) {
+          discoveredFiles.set(file.path, file);
+          if (file.generated) generatedPaths.add(file.path);
+        }
+        discoveredFiles.set(updated.path, updated);
+        if (updated.generated) generatedPaths.add(updated.path);
+        revision += 1;
+        plan = null;
+        discoveryFingerprint = fingerprint();
+      }, 50);
+    },
+    true,
+  );
 }
 
 function snapshot(): PageSnapshot {
@@ -227,9 +305,12 @@ async function initialize(generation: number): Promise<void> {
   revision += 1;
   plan = null;
   installOpener();
+  installViewedClickReconciliation();
   const desired = await loadHideViewed();
   if (generation !== initializationGeneration) return;
-  const applied = await setHideViewed(document, desired);
+  const override = await filterOverride();
+  if (generation !== initializationGeneration) return;
+  const applied = await setHideViewed(document, override ?? desired);
   if (generation !== initializationGeneration) return;
   filterObserved = await readHideViewed(document);
   if (generation !== initializationGeneration) return;
@@ -279,8 +360,25 @@ chrome.runtime.onMessage.addListener(
         return;
       }
       if (request.type === "filter-request") {
+        await filterOverride(null);
         await saveHideViewed(request.desired);
         const ok = await setHideViewed(document, request.desired);
+        filterObserved = await readHideViewed(document);
+        filterStatus =
+          filterObserved === null ? "unsupported" : ok ? "ready" : "failed";
+        respond({
+          type: "filter-result",
+          ok,
+          ...(!ok && {
+            error: "GitHub's Hide viewed control is not currently available.",
+          }),
+        });
+        return;
+      }
+      if (request.type === "operational-filter-request") {
+        await filterOverride(request.desired);
+        const desired = request.desired ?? (await loadHideViewed());
+        const ok = await setHideViewed(document, desired);
         filterObserved = await readHideViewed(document);
         filterStatus =
           filterObserved === null ? "unsupported" : ok ? "ready" : "failed";
@@ -325,7 +423,12 @@ chrome.runtime.onMessage.addListener(
           return;
         }
         const current = snapshot();
-        if (current.discovering || current.completeness !== "complete") {
+        const hiddenFilesAreAlreadyViewed =
+          request.desiredState === "viewed" && current.filter.observed === true;
+        if (
+          current.discovering ||
+          (current.completeness !== "complete" && !hiddenFilesAreAlreadyViewed)
+        ) {
           respond({
             type: "operation-preview",
             operationId: request.operationId,
